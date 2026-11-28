@@ -8,7 +8,7 @@ Route::middleware('guest')->group(function () {
     Volt::route('register', 'pages.auth.register')
         ->name('register');
 
-    Volt::route('login', 'pages.auth.login')
+    Route::redirect('login', '/')
         ->name('login');
 
     Volt::route('forgot-password', 'pages.auth.forgot-password')

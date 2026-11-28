@@ -2,12 +2,59 @@
 
 namespace App\Livewire;
 
+use App\Models\Conversation;
+use App\Services\ClaudeService;
 use Livewire\Component;
 
 class Chat extends Component
 {
+    public Conversation $conversation;
+
+    public string $input = '';
+
+    public ?string $error = null;
+
+    public function send(ClaudeService $claude)
+    {
+        $this->validate(['input' => 'required|string|max:5000']);
+        $this->error = null;
+
+        $text = $this->input;
+        $this->input = '';
+
+        $this->conversation->messages()->create([
+            'role' => 'user',
+            'content' => $text,
+        ]);
+
+        if ($this->conversation->title === 'New chat') {
+            $this->conversation->update(['title' => str($text)->limit(40)]);
+        }
+
+        $history = $this->conversation->messages()
+            ->orderBy('id')
+            ->get(['role', 'content'])
+            ->toArray();
+
+        try {
+            $reply = $claude->chat($history);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->error = $e->getMessage();
+
+            return;
+        }
+
+        $this->conversation->messages()->create([
+            'role' => 'assistant',
+            'content' => $reply,
+        ]);
+    }
+
     public function render()
     {
-        return view('livewire.chat');
+        return view('livewire.chat', [
+            'messages' => $this->conversation->messages()->orderBy('id')->get(),
+        ]);
     }
 }

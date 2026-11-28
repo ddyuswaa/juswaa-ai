@@ -2,26 +2,30 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facade\Http;
+use Illuminate\Support\Facades\Http;
 
 class ClaudeService
 {
     public function chat(array $messages): string
     {
-        return Http::withHeaders([
-            'x-api-key' => config('services.anthropic.key'),
-            'anthropic-version' => '2023-06-01',
-        ])
+        $messages = array_merge(
+            [['role' => 'system', 'content' => 'You are a helpful personal assistant.']],
+            $messages
+        );
+
+        $response = Http::withToken((string) config('services.ai.key') ?: 'none')
             ->timeout(60)
-            ->post('https://api.anthropic.com/v1/messages', [
-                'model' => config('services.anthropic.model'),
-                'max_tokens' => 1024,
-                'system' => 'You are a helpful personal assistant.',
+            ->post(rtrim(config('services.ai.url'), '/') . '/chat/completions', [
+                'model' => config('services.ai.model'),
                 'messages' => $messages,
-            ])
-            ->throw()
-            ->json('content.0.text');
+            ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException(
+                'API error ' . $response->status() . ': ' . $response->body()
+            );
+        }
+
+        return $response->json('choices.0.message.content');
     }
 }
-
-

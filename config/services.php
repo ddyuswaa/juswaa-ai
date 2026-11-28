@@ -14,9 +14,10 @@ return [
     |
     */
 
-    'anthropic' => [
-        'key' => env('ANTHROPIC_API_KEY'),
-        'model' => 'claude-sonnet-5-5',
+    'ai' => [
+        'url' => env('AI_BASE_URL'),
+        'key' => env('AI_API_KEY'),
+        'model' => env('AI_MODEL'),
     ],
 
     'postmark' => [

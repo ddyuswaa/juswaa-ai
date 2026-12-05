@@ -1,10 +1,72 @@
 <div class="space-y-4">
+    <style>
+        .md>*+* {
+            margin-top: .6rem;
+        }
+
+        .md h1,
+        .md h2,
+        .md h3 {
+            font-weight: 600;
+            margin-top: 1rem;
+        }
+
+        .md h1 {
+            font-size: 1.25rem;
+        }
+
+        .md h2 {
+            font-size: 1.15rem;
+        }
+
+        .md h3 {
+            font-size: 1.05rem;
+        }
+
+        .md ul {
+            list-style: disc;
+            padding-left: 1.25rem;
+        }
+
+        .md ol {
+            list-style: decimal;
+            padding-left: 1.25rem;
+        }
+
+        .md code {
+            background: rgba(0, 0, 0, .08);
+            padding: .1rem .3rem;
+            border-radius: .25rem;
+            font-size: .9em;
+        }
+
+        .md pre {
+            background: #1f2937;
+            color: #f3f4f6;
+            padding: .75rem;
+            border-radius: .5rem;
+            overflow-x: auto;
+        }
+
+        .md pre code {
+            background: none;
+            padding: 0;
+        }
+
+        .md a {
+            text-decoration: underline;
+        }
+
+        .md hr {
+            border-color: rgba(0, 0, 0, .15);
+        }
+    </style>
     <div class="space-y-3">
         @foreach ($messages as $m)
             <div class="{{ $m->role === 'user' ? 'text-right' : 'text-left' }}">
                 <span
                     class="inline-block max-w-[85%] rounded-lg px-3 py-2 whitespace-pre-wrap
-                                {{ $m->role === 'user' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-900' }}">{{ $m->content }}</span>
+                                            {{ $m->role === 'user' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-900' }}">{{ $m->content }}</span>
             </div>
         @endforeach
     </div>

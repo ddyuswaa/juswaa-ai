@@ -40,7 +40,7 @@ class Chat extends Component
             $reply = $claude->chat($history);
         } catch (\Throwable $e) {
             report($e);
-            $this->error = $e->getMessage();
+            $this->error = 'The AI could not reply right now. Please try again in a moment.';
 
             return;
         }

@@ -1,4 +1,9 @@
-<div class="space-y-4">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+    <aside class="md:col-span-1">
+        <livewire:chat-sidebar />
+    </aside>
+
+    <section class="md:col-span-3 space-y-4">
     <style>
         .md>*+* {
             margin-top: .6rem;
@@ -61,12 +66,18 @@
             border-color: rgba(0, 0, 0, .15);
         }
     </style>
+
     <div class="space-y-3">
         @foreach ($messages as $m)
-            <div class="{{ $m->role === 'user' ? 'text-right' : 'text-left' }}">
-                <span
-                    class="inline-block max-w-[85%] rounded-lg px-3 py-2 whitespace-pre-wrap
-                                            {{ $m->role === 'user' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-900' }}">{{ $m->content }}</span>
+            <div wire:key="m-{{ $m->id }}" class="flex {{ $m->role === 'user' ? 'justify-end' : 'justify-start' }}">
+                @if ($m->role === 'user')
+                    <div class="max-w-[85%] rounded-lg px-3 py-2 bg-indigo-600 text-white whitespace-pre-wrap">{{ $m->content }}
+                    </div>
+                @else
+                    <div class="md max-w-[85%] rounded-lg px-3 py-2 bg-gray-200 text-gray-900">
+                        {!! str($m->content)->markdown(['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}
+                    </div>
+                @endif
             </div>
         @endforeach
     </div>
@@ -80,4 +91,5 @@
         <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Send</button>
     </form>
     <div wire:loading wire:target="send" class="text-sm text-gray-500">Thinking...</div>
+    </section>
 </div>

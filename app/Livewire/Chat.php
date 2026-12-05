@@ -49,6 +49,8 @@ class Chat extends Component
             'role' => 'assistant',
             'content' => $reply,
         ]);
+
+        $this->dispatch('conversation-updated');
     }
 
     public function render()

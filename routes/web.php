@@ -21,7 +21,7 @@ Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
-Route::get('/chats', fn () => view('chats.index', [
+Route::get('/chats', fn() => view('chats.index', [
     'conversations' => Conversation::where('session_id', session()->getId())->latest()->get(),
 ]))->name('chats.index');
 
@@ -40,4 +40,4 @@ Route::get('/chats/{conversation}', function (Conversation $conversation) {
     return view('chats.show', ['conversation' => $conversation]);
 })->name('chats.show');
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';

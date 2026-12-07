@@ -27,7 +27,7 @@ class Chat extends Component
             'content' => $text,
         ]);
 
-        if ($this->conversation->title === 'New chat') {
+        if (in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
             $this->conversation->update(['title' => str($text)->limit(40)]);
         }
 

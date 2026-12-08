@@ -15,9 +15,11 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
+        <div class="min-h-screen bg-stone-50">
             @auth
-                <livewire:layout.navigation />
+                @unless (request()->routeIs('chats.*'))
+                    <livewire:layout.navigation />
+                @endunless
             @endauth
 
             <!-- Page Heading -->
@@ -30,7 +32,7 @@
             @endif
 
             <!-- Page Content -->
-            <main>
+            <main @class(['min-h-screen' => request()->routeIs('chats.*')])>
                 {{ $slot }}
             </main>
         </div>

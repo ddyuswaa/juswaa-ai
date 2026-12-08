@@ -1,9 +1,8 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl">Ddyuswaa</h2>
-    </x-slot>
-
-    <div class="py-6 max-w-6xl mx-auto sm:px-6 lg:px-8">
-        <livewire:chat :conversation="$conversation" />
+    <div class="flex min-h-screen bg-white text-stone-900">
+        <livewire:chat-sidebar :current="$conversation->id" />
+        <div class="min-w-0 flex-1">
+            <livewire:chat :conversation="$conversation" />
+        </div>
     </div>
 </x-app-layout>

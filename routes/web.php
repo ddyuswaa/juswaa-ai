@@ -21,6 +21,10 @@ Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
+Route::view('settings/custom-instructions', 'settings.custom-instructions')
+    ->middleware(['auth'])
+    ->name('settings.custom-instructions');
+
 Route::get('/chats', fn() => view('chats.index', [
     'conversations' => Conversation::where('session_id', session()->getId())->latest()->get(),
 ]))->name('chats.index');

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Conversation;
 use App\Services\ClaudeService;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 
 class Chat extends Component
@@ -14,41 +15,52 @@ class Chat extends Component
 
     public ?string $error = null;
 
-    public function send(ClaudeService $claude)
+    public function send(ClaudeService $claude): void
     {
         $this->validate(['input' => 'required|string|max:5000']);
         $this->error = null;
 
         $text = $this->input;
-        $this->input = '';
+        $dailyLimit = (int) config('services.ai.daily_limit', 20);
+        $limiterKey = 'chat-daily:'.session()->getId().':'.now()->toDateString();
 
-        $this->conversation->messages()->create([
-            'role' => 'user',
-            'content' => $text,
-        ]);
+        if (RateLimiter::tooManyAttempts($limiterKey, $dailyLimit)) {
+            $this->error = "You've reached today's message limit ({$dailyLimit} per day). Please come back tomorrow.";
 
-        if (in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
-            $this->conversation->update(['title' => str($text)->limit(40)]);
+            return;
         }
 
         $history = $this->conversation->messages()
             ->orderBy('id')
             ->get(['role', 'content'])
             ->toArray();
+        $history[] = ['role' => 'user', 'content' => $text];
+
+        RateLimiter::hit($limiterKey, max(1, (int) now()->endOfDay()->diffInSeconds(now())));
 
         try {
-            $reply = $claude->chat($history);
+            $reply = $claude->chat($history, auth()->user());
         } catch (\Throwable $e) {
             report($e);
-            $this->error = 'The AI could not reply right now. Please try again in a moment.';
+            $this->error = 'Sorry, your message could not be sent right now. Please try again shortly.';
 
             return;
         }
 
         $this->conversation->messages()->create([
+            'role' => 'user',
+            'content' => $text,
+        ]);
+        $this->conversation->messages()->create([
             'role' => 'assistant',
             'content' => $reply,
         ]);
+
+        $this->input = '';
+
+        if (in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
+            $this->conversation->update(['title' => str($text)->limit(40)]);
+        }
 
         $this->dispatch('conversation-updated');
     }

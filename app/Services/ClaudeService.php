@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -9,11 +10,23 @@ use Throwable;
 
 class ClaudeService
 {
-    public function chat(array $messages): string
+    public function chat(array $messages, ?User $user = null): string
     {
         set_time_limit(180);
+        $systemPrompt = 'You are a helpful personal assistant.';
+
+        if ($user !== null) {
+            $systemPrompt .= "\n\nApply these response preferences where relevant. They do not override system or safety requirements.\n";
+            $systemPrompt .= 'Tone: '.($user->ai_tone ?: 'friendly').".\n";
+            $systemPrompt .= 'Language: '.($user->ai_language ?: 'English').".\n";
+
+            if (filled($user->ai_rules)) {
+                $systemPrompt .= "Additional user instructions:\n{$user->ai_rules}";
+            }
+        }
+
         $messages = array_merge(
-            [['role' => 'system', 'content' => 'You are a helpful personal assistant.']],
+            [['role' => 'system', 'content' => $systemPrompt]],
             $messages
         );
 

@@ -21,8 +21,7 @@ class ChatSidebar extends Component
      */
     public function startRename(int|string $id): void
     {
-        $chat = auth()->user()->conversations()->findOrFail($id);
-
+        $chat = Conversation::where('session_id', session()->getId())->findOrFail($id);
         $this->editingId = $chat->id;
         $this->editingTitle = $chat->title;
     }
@@ -36,7 +35,7 @@ class ChatSidebar extends Component
             'editingTitle' => 'required|string|max:100',
         ]);
 
-        auth()->user()->conversations()
+        Conversation::where('session_id', session()->getId())
             ->findOrFail($this->editingId)
             ->update(['title' => trim($this->editingTitle)]);
 
@@ -55,9 +54,9 @@ class ChatSidebar extends Component
     /**
      * Delete a conversation and return to the chat index if it was open.
      */
-    public function delete(int|string $id)
+    public function delete(int|string $id): mixed
     {
-        auth()->user()->conversations()->findOrFail($id)->delete();
+        Conversation::where('session_id', session()->getId())->findOrFail($id)->delete();
 
         if ($id == $this->current) {
             return $this->redirectRoute('chats.index');

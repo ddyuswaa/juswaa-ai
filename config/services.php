@@ -18,6 +18,7 @@ return [
         'url' => env('AI_BASE_URL'),
         'key' => env('AI_API_KEY'),
         'model' => env('AI_MODEL'),
+        'daily_limit' => (int) env('AI_DAILY_LIMIT', 20),
     ],
 
     'postmark' => [

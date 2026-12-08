@@ -6,6 +6,7 @@ use App\Livewire\Chat;
 use App\Models\Conversation;
 use App\Services\ClaudeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -69,5 +70,33 @@ class ConversationDefaultTitleTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('My Custom Title', $conversation->fresh()->title);
+    }
+
+    public function test_daily_message_limit_shows_a_friendly_error_without_sending_another_message(): void
+    {
+        $this->startSession();
+        config(['services.ai.daily_limit' => 1]);
+
+        $sessionId = session()->getId();
+        $conversation = Conversation::create([
+            'user_id' => (string) Str::uuid(),
+            'session_id' => $sessionId,
+        ]);
+        $limiterKey = 'chat-daily:'.$sessionId.':'.now()->toDateString();
+
+        RateLimiter::clear($limiterKey);
+
+        $claude = $this->mock(ClaudeService::class);
+        $claude->shouldReceive('chat')->once()->andReturn('First reply.');
+
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->set('input', 'First message')
+            ->call('send')
+            ->set('input', 'Second message')
+            ->call('send')
+            ->assertSet('error', "You've reached today's message limit (1 per day). Please come back tomorrow.");
+
+        $this->assertSame(2, $conversation->messages()->count());
+        RateLimiter::clear($limiterKey);
     }
 }

@@ -1,4 +1,6 @@
-<section class="flex min-h-screen flex-col">
+<section class="flex min-h-screen flex-col" x-data
+    x-init="$nextTick(() => window.scrollTo(0, document.documentElement.scrollHeight))"
+    x-on:scroll-bottom.window="$nextTick(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }))">
     <header
         class="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-center border-b border-stone-100 bg-white/90 px-16 backdrop-blur md:px-8 dark:border-stone-800 dark:bg-stone-950/90">
         <h1 class="max-w-xl truncate text-sm font-medium text-stone-700 dark:text-stone-200">{{ $conversation->title }}
@@ -94,40 +96,69 @@
                 </p>
             </div>
         @endif
-
         @foreach ($messages as $message)
             <div wire:key="m-{{ $message->id }}"
                 class="flex {{ $message->role === 'user' ? 'justify-end' : 'justify-start' }}">
                 @if ($message->role === 'user')
                     <div
-                        class="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-stone-100 px-5 py-3.5 text-[15px] leading-7 text-stone-800 dark:bg-stone-800 dark:text-stone-100">
-                        {{ $message->content }}</div>
+                        class="max-w-[80%] break-words rounded-2xl rounded-br-md bg-stone-900 px-4 py-2.5 text-[15px] leading-6 text-white dark:bg-stone-100 dark:text-stone-900">
+                        {!! nl2br(e($message->content)) !!}
+                    </div>
                 @else
-                    <div class="md max-w-full text-[15px] leading-7 text-stone-800 dark:text-stone-200">
-                        {!! str($message->content)->markdown(['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}
+                    <div class="group flex w-full gap-3" x-data="{ copied: false }">
+                        <div class="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-900 text-[11px] font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
+                            aria-hidden="true"></div>
+                        <div class="min-w-0 flex-1">
+                            <div class="md text-[15px] leading-7 text-stone-800 dark:text-stone-200">
+                                {!! str($message->content)->markdown(['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}
+                            </div>
+                            <button type="button"
+                                x-on:click="navigator.clipboard.writeText(@js($message->content)); copied = true; setTimeout(() => copied = false, 1500)"
+                                class="mt-1 text-xs text-stone-400 transition hover:text-stone-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:text-stone-300">
+                                <span x-text="copied ? 'Copied' : 'Copy'">Copy</span>
+                            </button>
+                        </div>
                     </div>
                 @endif
             </div>
         @endforeach
+
+        <div wire:loading wire:target="send,getReply" class="flex justify-start">
+            <div class="animate-pulse text-[15px] text-stone-400 dark:text-stone-500">Thinking…</div>
+        </div>
     </div>
 
     <div
         class="sticky bottom-0 bg-gradient-to-t from-white via-white to-white/0 px-4 pb-5 pt-3 sm:px-8 dark:from-stone-950 dark:via-stone-950 dark:to-stone-950/0">
         <div class="mx-auto max-w-3xl">
             @if ($error)
-                <p class="mb-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
-                    {{ $error }}</p>
+                <div
+                    class="mb-3 flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+                    <p>{{ $error }}</p>
+                    <button type="button" wire:click="getReply" wire:loading.attr="disabled" wire:target="getReply"
+                        class="shrink-0 rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:hover:bg-red-900">
+                        Try again
+                    </button>
+                </div>
             @endif
             @error('input')
                 <p
                     class="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                    {{ $message }}</p>
+                    {{ $message }}
+                </p>
             @enderror
             <form wire:submit="send"
                 class="flex items-end gap-3 rounded-3xl border border-stone-200 bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.07)] transition focus-within:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:focus-within:border-stone-600">
-                <textarea wire:model="input" rows="1" placeholder="Message Ddyuswaa..."
-                    class="max-h-40 min-h-11 flex-1 resize-y border-0 bg-transparent px-2 py-2.5 text-sm leading-6 text-stone-900 placeholder:text-stone-400 focus:ring-0 dark:text-stone-100 dark:placeholder:text-stone-500"></textarea>
-                <button type="submit" wire:loading.attr="disabled" wire:target="send"
+                <textarea wire:model="input" rows="1" autofocus placeholder="Message Ddyuswaa..."
+                    wire:loading.attr="readonly" wire:target="send,getReply" x-data
+                    x-on:input="$el.style.height = 'auto'; $el.style.height = Math.min($el.scrollHeight, 160) + 'px'"
+                    x-on:keydown.enter="
+                        if (! $event.shiftKey && ! $event.isComposing) {
+                            $event.preventDefault();
+                            if ($el.value.trim() !== '') $el.form.requestSubmit();
+                        }" x-on:scroll-bottom.window="$el.style.height = 'auto'"
+                    class="max-h-40 min-h-11 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-sm leading-6 text-stone-900 placeholder:text-stone-400 focus:ring-0 dark:text-stone-100 dark:placeholder:text-stone-500"></textarea>
+                <button type="submit" wire:loading.attr="disabled" wire:target="send,getReply"
                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white transition hover:bg-stone-700 disabled:cursor-wait disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
                     aria-label="Send message">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -138,8 +169,6 @@
             </form>
             <p class="mt-2 text-center text-[11px] text-stone-400 dark:text-stone-500">AI can make mistakes. Check
                 important information.</p>
-            <div wire:loading wire:target="send" class="mt-2 text-center text-xs text-stone-500 dark:text-stone-400">
-                Thinking…</div>
         </div>
     </div>
 </section>

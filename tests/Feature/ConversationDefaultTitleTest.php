@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Chat;
+use App\Livewire\ChatSidebar;
 use App\Models\Conversation;
 use App\Services\ClaudeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,19 +16,13 @@ class ConversationDefaultTitleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_chat_page_displays_ddyuswaa_header_while_new_conversation_keeps_default_title(): void
+    public function test_new_conversation_defaults_to_new_chat_title(): void
     {
-        $this->startSession();
-
-        $response = $this->followingRedirects()->post('/chats');
+        $response = $this->post('/chats');
 
         $conversation = Conversation::firstOrFail();
 
-        $response
-            ->assertOk()
-            ->assertSee('Ddyuswaa')
-            ->assertSee('New Chat');
-
+        $response->assertRedirect(route('chats.show', $conversation));
         $this->assertSame('New Chat', $conversation->title);
     }
 
@@ -46,7 +41,8 @@ class ConversationDefaultTitleTest extends TestCase
         Livewire::test(Chat::class, ['conversation' => $conversation])
             ->set('input', 'Tell me a joke')
             ->call('send')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertDispatched('conversation-updated');
 
         $this->assertSame('Tell me a joke', $conversation->fresh()->title);
     }
@@ -82,7 +78,7 @@ class ConversationDefaultTitleTest extends TestCase
             'user_id' => (string) Str::uuid(),
             'session_id' => $sessionId,
         ]);
-        $limiterKey = 'chat-daily:'.$sessionId.':'.now()->toDateString();
+        $limiterKey = 'chat-daily:' . $sessionId . ':' . now()->toDateString();
 
         RateLimiter::clear($limiterKey);
 
@@ -98,5 +94,24 @@ class ConversationDefaultTitleTest extends TestCase
 
         $this->assertSame(2, $conversation->messages()->count());
         RateLimiter::clear($limiterKey);
+    }
+
+    public function test_sidebar_refreshes_title_when_conversation_is_updated(): void
+    {
+        $this->startSession();
+
+        $conversation = Conversation::create([
+            'user_id' => (string) Str::uuid(),
+            'session_id' => session()->getId(),
+        ])->fresh();
+
+        $sidebar = Livewire::test(ChatSidebar::class, ['current' => $conversation->id])
+            ->assertSee('New Chat');
+
+        $conversation->update(['title' => 'anong tawag sa mabagal sa kalsada?']);
+
+        $sidebar->dispatch('conversation-updated')
+            ->assertSee('anong tawag sa mabagal sa kalsada?')
+            ->assertDontSee('New Chat');
     }
 }

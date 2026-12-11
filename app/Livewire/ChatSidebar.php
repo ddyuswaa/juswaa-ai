@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Conversation;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class ChatSidebar extends Component
@@ -54,12 +55,12 @@ class ChatSidebar extends Component
     /**
      * Delete a conversation and return to the chat index if it was open.
      */
-    public function delete(int|string $id): mixed
+    public function delete(int|string $id): void
     {
         Conversation::where('session_id', session()->getId())->findOrFail($id)->delete();
 
         if ($id == $this->current) {
-            return $this->redirectRoute('chats.index');
+            $this->redirectRoute('chats.index');
         }
     }
 

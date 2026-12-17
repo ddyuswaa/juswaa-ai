@@ -3,17 +3,15 @@
     x-data="{
         dark: document.documentElement.classList.contains('dark'),
         init() {
-            window.addEventListener('theme-changed', (event) => this.dark = event.detail);
+            window.addEventListener('theme-changed', (event) => {
+                this.dark = Boolean(event.detail?.dark ?? document.documentElement.classList.contains('dark'));
+            });
         },
         toggle() {
-            this.dark = ! this.dark;
-            document.documentElement.classList.toggle('dark', this.dark);
-            try {
-                localStorage.setItem('theme', this.dark ? 'dark' : 'light');
-            } catch (error) {
-                // Keep the current page usable if browser storage is unavailable.
+            const nextTheme = this.dark ? 'light' : 'dark';
+            if (window.applyTheme) {
+                window.applyTheme(nextTheme, true);
             }
-            window.dispatchEvent(new CustomEvent('theme-changed', { detail: this.dark }));
         }
     }"
     @click="toggle()"

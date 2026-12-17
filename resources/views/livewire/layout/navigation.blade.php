@@ -58,7 +58,7 @@ new class extends Component
                         </x-dropdown-link>
 
                         <x-dropdown-link :href="route('settings.custom-instructions')" wire:navigate>
-                            {{ __('Custom instructions') }}
+                            {{ __('Settings') }}
                         </x-dropdown-link>
 
                         <!-- Authentication -->
@@ -105,7 +105,7 @@ new class extends Component
                 </x-responsive-nav-link>
 
                 <x-responsive-nav-link :href="route('settings.custom-instructions')" wire:navigate>
-                    {{ __('Custom instructions') }}
+                    {{ __('Settings') }}
                 </x-responsive-nav-link>
 
                 <!-- Authentication -->

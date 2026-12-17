@@ -2,6 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+    --color-stone-50: 250 250 249;
+    --color-stone-100: 245 245 244;
+    --color-stone-200: 231 229 228;
+    --color-stone-300: 214 211 209;
+    --color-stone-400: 168 162 158;
+    --color-stone-500: 120 113 108;
+    --color-stone-600: 87 83 78;
+    --color-stone-700: 68 64 60;
+    --color-stone-800: 41 37 36;
+    --color-stone-900: 28 25 23;
+    --color-stone-950: 12 10 9;
+}
+
+:root.dark[data-theme="midnight"] {
+    --color-stone-50: 240 245 255;
+    --color-stone-100: 224 235 255;
+    --color-stone-200: 195 215 251;
+    --color-stone-300: 153 184 245;
+    --color-stone-400: 124 156 224;
+    --color-stone-500: 92 122 184;
+    --color-stone-600: 61 86 138;
+    --color-stone-700: 40 59 99;
+    --color-stone-800: 23 36 63;
+    --color-stone-900: 14 23 42;
+    --color-stone-950: 7 13 25;
+}
+
+:root.dark[data-theme="forest"] {
+    --color-stone-50: 239 250 243;
+    --color-stone-100: 220 243 228;
+    --color-stone-200: 189 229 204;
+    --color-stone-300: 148 206 169;
+    --color-stone-400: 115 180 139;
+    --color-stone-500: 77 138 100;
+    --color-stone-600: 51 99 70;
+    --color-stone-700: 33 69 48;
+    --color-stone-800: 19 42 28;
+    --color-stone-900: 11 28 18;
+    --color-stone-950: 5 17 10;
+}
+
+:root.dark[data-theme="plum"] {
+    --color-stone-50: 248 242 252;
+    --color-stone-100: 239 226 249;
+    --color-stone-200: 222 196 242;
+    --color-stone-300: 199 157 232;
+    --color-stone-400: 176 126 216;
+    --color-stone-500: 135 89 172;
+    --color-stone-600: 97 60 127;
+    --color-stone-700: 65 39 87;
+    --color-stone-800: 38 22 54;
+    --color-stone-900: 23 13 34;
+    --color-stone-950: 13 7 20;
+}
+
+:root.dark[data-theme="ember"] {
+    --color-stone-50: 253 245 239;
+    --color-stone-100: 250 230 216;
+    --color-stone-200: 242 204 178;
+    --color-stone-300: 227 167 130;
+    --color-stone-400: 204 134 93;
+    --color-stone-500: 158 96 61;
+    --color-stone-600: 115 66 39;
+    --color-stone-700: 79 44 25;
+    --color-stone-800: 48 26 14;
+    --color-stone-900: 28 15 8;
+    --color-stone-950: 16 8 4;
+}
+
 [x-cloak] {
     display: none !important;
 }

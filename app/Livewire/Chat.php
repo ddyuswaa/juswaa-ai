@@ -3,8 +3,10 @@
 namespace App\Livewire;
 
 use App\Models\Conversation;
+use App\Models\User;
 use App\Services\ClaudeService;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 class Chat extends Component
@@ -65,10 +67,22 @@ class Chat extends Component
         $this->dispatch('conversation-updated');
     }
 
+    public function setTheme(string $theme): void
+    {
+        $validated = validator(['theme' => $theme], [
+            'theme' => ['required', 'string', Rule::in(array_keys(User::THEMES))],
+        ])->validate();
+
+        if (auth()->check()) {
+            auth()->user()->update(['theme' => $validated['theme']]);
+        }
+    }
+
     public function render()
     {
         return view('livewire.chat', [
             'messages' => $this->conversation->messages()->orderBy('id')->get(),
+            'themes' => User::THEMES,
         ]);
     }
 }

@@ -66,7 +66,7 @@
                     </span>
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
                 </a>
-                <a href="{{ route('settings.custom-instructions') }}" wire:navigate class="mt-1 block rounded-xl px-3 py-2 text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Custom instructions</a>
+                <a href="{{ route('settings.custom-instructions') }}" wire:navigate class="mt-1 block rounded-xl px-3 py-2 text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</a>
             @else
                 <div class="flex items-center gap-3 rounded-xl px-2 py-2">
                     <span class="flex h-9 w-9 items-center justify-center rounded-full bg-stone-200 text-sm font-semibold text-stone-700 dark:bg-stone-700 dark:text-stone-100">G</span>

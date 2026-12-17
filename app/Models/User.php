@@ -10,12 +10,32 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'ai_tone', 'ai_language', 'ai_rules'])]
+#[Fillable(['name', 'email', 'password', 'ai_tone', 'ai_language', 'ai_rules', 'theme'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /** Supported AI tone values. */
+    public const array AI_TONES = ['friendly', 'professional', 'casual', 'concise'];
+
+    /** Supported AI reply languages. */
+    public const array AI_LANGUAGES = ['English', 'Filipino', 'Korean'];
+
+    /**
+     * Supported UI themes and their swatch metadata.
+     *
+     * @var array<string, array{label: string, swatch: string, dark: bool}>
+     */
+    public const array THEMES = [
+        'light' => ['label' => 'Light', 'swatch' => '#f5f5f4', 'dark' => false],
+        'dark' => ['label' => 'Dark', 'swatch' => '#1c1917', 'dark' => true],
+        'midnight' => ['label' => 'Midnight', 'swatch' => '#1e3a8a', 'dark' => true],
+        'forest' => ['label' => 'Forest', 'swatch' => '#166534', 'dark' => true],
+        'plum' => ['label' => 'Plum', 'swatch' => '#6b21a8', 'dark' => true],
+        'ember' => ['label' => 'Ember', 'swatch' => '#9a3412', 'dark' => true],
+    ];
 
     /**
      * Get the attributes that should be cast.

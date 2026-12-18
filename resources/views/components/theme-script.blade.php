@@ -24,10 +24,14 @@
             return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         };
 
+        let activeTheme = null;
+
         window.applyTheme = (name, persist = true) => {
             if (! isValidTheme(name)) {
                 return false;
             }
+
+            activeTheme = name;
 
             const isDark = darkThemes.includes(name);
             const root = document.documentElement;
@@ -54,6 +58,8 @@
 
             return true;
         };
+
+        window.getActiveTheme = () => activeTheme;
 
         const initialTheme = userTheme ?? resolveStoredTheme() ?? resolveFallbackTheme();
         window.applyTheme(initialTheme, userTheme !== null);

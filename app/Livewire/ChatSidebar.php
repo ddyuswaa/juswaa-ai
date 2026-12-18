@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Conversation;
+use App\Models\User;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -22,7 +23,7 @@ class ChatSidebar extends Component
      */
     public function startRename(int|string $id): void
     {
-        $chat = Conversation::where('session_id', session()->getId())->findOrFail($id);
+        $chat = $this->findOwnedConversation($id);
         $this->editingId = $chat->id;
         $this->editingTitle = $chat->title;
     }
@@ -36,8 +37,9 @@ class ChatSidebar extends Component
             'editingTitle' => 'required|string|max:100',
         ]);
 
-        Conversation::where('session_id', session()->getId())
-            ->findOrFail($this->editingId)
+        abort_if($this->editingId === null, 403);
+
+        $this->findOwnedConversation($this->editingId)
             ->update(['title' => trim($this->editingTitle)]);
 
         $this->cancelRename();
@@ -57,31 +59,48 @@ class ChatSidebar extends Component
      */
     public function delete(int|string $id): void
     {
-        Conversation::where('session_id', session()->getId())->findOrFail($id)->delete();
+        $this->findOwnedConversation($id)->delete();
 
         if ($id == $this->current) {
             $this->redirectRoute('chats.index');
         }
+
+        $this->dispatch('conversation-updated');
     }
 
     /**
      * Refresh the sidebar when a conversation is updated elsewhere.
      */
     #[On('conversation-updated')]
-    public function refresh()
+    public function refresh(): void
     {
-        //
+        // The render method reloads the list.
     }
 
-    /**
-     * Render the chat sidebar view.
-     */
     public function render()
     {
         return view('livewire.chat-sidebar', [
-            'conversations' => Conversation::where('session_id', session()->getId())
+            'conversations' => Conversation::where('owner_id', $this->currentUser()->id)
                 ->latest()
                 ->get(),
         ]);
+    }
+
+    private function currentUser(): User
+    {
+        $user = auth()->user();
+        abort_if($user === null, 403);
+
+        return $user;
+    }
+
+    private function findOwnedConversation(int|string|null $id): Conversation
+    {
+        $user = $this->currentUser();
+        $conversation = Conversation::findOrFail($id);
+
+        abort_unless((int) $conversation->owner_id === (int) $user->id, 403);
+
+        return $conversation;
     }
 }

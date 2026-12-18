@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Laravel') }} — Settings</title>
+        <title>Settings — Juswaa AI</title>
 
         <x-theme-script />
 
@@ -20,7 +20,11 @@
         <div class="min-h-screen bg-stone-50 dark:bg-stone-950">
             <div class="mx-auto flex min-h-screen w-full max-w-5xl flex-col md:flex-row">
                 <aside class="border-b border-stone-200 px-4 py-5 md:w-64 md:shrink-0 md:border-b-0 md:border-r md:px-4 md:py-8 dark:border-stone-800">
-                    <a href="{{ route('chats.index') }}" wire:navigate class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-stone-600 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100">
+                    <a href="{{ route('chats.index') }}" wire:navigate class="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold tracking-tight text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-100">
+                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-xs font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>
+                        Juswaa AI
+                    </a>
+                    <a href="{{ route('chats.index') }}" wire:navigate class="mt-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-stone-600 transition hover:bg-stone-200/60 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                         </svg>

@@ -2,6 +2,7 @@
     type="button"
     x-data="{
         dark: document.documentElement.classList.contains('dark'),
+        authenticated: @js(auth()->check()),
         init() {
             window.addEventListener('theme-changed', (event) => {
                 this.dark = Boolean(event.detail?.dark ?? document.documentElement.classList.contains('dark'));
@@ -12,12 +13,24 @@
             if (window.applyTheme) {
                 window.applyTheme(nextTheme, true);
             }
+            if (this.authenticated) {
+                const token = document.querySelector('meta[name=csrf-token]')?.content;
+                fetch(@js(route('theme.update')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': token ?? '',
+                    },
+                    body: JSON.stringify({ theme: nextTheme }),
+                }).catch(() => {});
+            }
         }
     }"
     @click="toggle()"
     x-bind:aria-label="dark ? 'Switch to light mode' : 'Switch to dark mode'"
     x-bind:title="dark ? 'Switch to light mode' : 'Switch to dark mode'"
-    {{ $attributes->merge(['class' => 'inline-flex h-10 w-10 items-center justify-center rounded-xl text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white']) }}
+    {{ $attributes->merge(['class' => 'inline-flex h-10 w-10 items-center justify-center rounded-xl text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white']) }}
 >
     <svg x-show="! dark" x-cloak class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <circle cx="12" cy="12" r="4" />

@@ -6,8 +6,8 @@
     <div :class="open ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 flex w-[280px] flex-col border-r border-stone-200 bg-stone-50 px-3 py-4 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 dark:border-stone-800 dark:bg-stone-900">
         <div class="flex items-center justify-between px-2 pb-6">
             <a href="{{ route('chats.index') }}" class="flex items-center gap-2.5 rounded-lg text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100" wire:navigate>
-                <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-sm font-semibold text-white">J</span>
-                Ddyuswaa
+                <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>
+                Juswaa AI
             </a>
             <x-theme-toggle />
             <button @click="open = false" class="rounded-lg p-2 text-stone-500 hover:bg-stone-200 md:hidden dark:text-stone-400 dark:hover:bg-stone-800" aria-label="Close sidebar">
@@ -56,23 +56,16 @@
             @endforelse
         </ul>
 
-        <div class="border-t border-stone-200 pt-3 dark:border-stone-800">
-            @auth
-                <a href="{{ route('profile') }}" class="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-stone-200/70 dark:hover:bg-stone-800" wire:navigate>
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-200 text-sm font-semibold text-stone-700 dark:bg-stone-700 dark:text-stone-100">{{ str(auth()->user()->name)->substr(0, 1)->upper() }}</span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-medium text-stone-800 dark:text-stone-100">{{ auth()->user()->name }}</span>
-                        <span class="block truncate text-xs text-stone-500 dark:text-stone-400">{{ auth()->user()->email }}</span>
-                    </span>
-                    <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
-                </a>
-                <a href="{{ route('settings.custom-instructions') }}" wire:navigate class="mt-1 block rounded-xl px-3 py-2 text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</a>
-            @else
-                <div class="flex items-center gap-3 rounded-xl px-2 py-2">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-full bg-stone-200 text-sm font-semibold text-stone-700 dark:bg-stone-700 dark:text-stone-100">G</span>
-                    <span class="text-sm font-medium text-stone-700 dark:text-stone-200">Guest session</span>
-                </div>
-            @endauth
+        <div class="space-y-1 border-t border-stone-200 pt-3 dark:border-stone-800">
+            <a href="{{ route('profile') }}" class="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-stone-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:hover:bg-stone-800" wire:navigate>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-200 text-sm font-semibold text-stone-700 dark:bg-stone-700 dark:text-stone-100">{{ str(auth()->user()->name)->substr(0, 1)->upper() }}</span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-medium text-stone-800 dark:text-stone-100">{{ auth()->user()->name }}</span>
+                    <span class="block truncate text-xs text-stone-500 dark:text-stone-400">{{ auth()->user()->email }}</span>
+                </span>
+                <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+            </a>
+            <a href="{{ route('settings.custom-instructions') }}" wire:navigate class="block rounded-xl px-3 py-2 text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</a>
         </div>
     </div>
 </aside>

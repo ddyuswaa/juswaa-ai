@@ -3,7 +3,8 @@
         const allowedThemes = @js(array_keys(\App\Models\User::THEMES));
         const darkThemes = @js(array_keys(array_filter(\App\Models\User::THEMES, fn (array $theme): bool => $theme['dark'])));
         const rawUserTheme = @js(auth()->user()?->theme);
-        const userTheme = allowedThemes.includes(rawUserTheme) ? rawUserTheme : null;
+        const isAuthenticated = @js(auth()->check());
+        const savedUserTheme = allowedThemes.includes(rawUserTheme) ? rawUserTheme : null;
 
         const isValidTheme = (name) => typeof name === 'string' && allowedThemes.includes(name);
 
@@ -24,6 +25,9 @@
             return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         };
 
+        // The saved account theme wins. A theme toggled in this session updates
+        // the in-memory value so Livewire navigation never flips back.
+        let currentUserTheme = savedUserTheme;
         let activeTheme = null;
 
         window.applyTheme = (name, persist = true) => {
@@ -45,6 +49,10 @@
             }
 
             if (persist) {
+                if (isAuthenticated) {
+                    currentUserTheme = name;
+                }
+
                 try {
                     localStorage.setItem('theme', name);
                 } catch (error) {
@@ -61,14 +69,14 @@
 
         window.getActiveTheme = () => activeTheme;
 
-        const initialTheme = userTheme ?? resolveStoredTheme() ?? resolveFallbackTheme();
-        window.applyTheme(initialTheme, userTheme !== null);
+        const initialTheme = currentUserTheme ?? resolveStoredTheme() ?? resolveFallbackTheme();
+        window.applyTheme(initialTheme, currentUserTheme !== null);
 
         if (! window.__themeNavigationBound) {
             window.__themeNavigationBound = true;
             document.addEventListener('livewire:navigated', () => {
-                const activeTheme = resolveStoredTheme() ?? userTheme ?? resolveFallbackTheme();
-                window.applyTheme(activeTheme, false);
+                const nextTheme = currentUserTheme ?? resolveStoredTheme() ?? resolveFallbackTheme();
+                window.applyTheme(nextTheme, false);
             });
         }
     })();

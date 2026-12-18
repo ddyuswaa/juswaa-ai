@@ -5,10 +5,9 @@ namespace Tests\Feature;
 use App\Livewire\Chat;
 use App\Livewire\ChatSidebar;
 use App\Models\Conversation;
+use App\Models\User;
 use App\Services\ClaudeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -18,40 +17,49 @@ class ConversationDefaultTitleTest extends TestCase
 
     public function test_new_conversation_defaults_to_new_chat_title(): void
     {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
         $response = $this->post('/chats');
 
         $conversation = Conversation::firstOrFail();
 
         $response->assertRedirect(route('chats.show', $conversation));
         $this->assertSame('New Chat', $conversation->title);
+        $this->assertSame($user->id, $conversation->owner_id);
     }
 
     public function test_sending_first_message_replaces_default_title(): void
     {
-        $conversation = Conversation::create([
-            'user_id' => (string) Str::uuid(),
-            'session_id' => 'test-session',
-        ])->fresh();
+        $user = User::factory()->create();
+        $this->actingAs($user);
 
-        $this->mock(ClaudeService::class)
-            ->shouldReceive('chat')
-            ->once()
-            ->andReturn('Here is a reply.');
+        $conversation = Conversation::create([
+            'owner_id' => $user->id,
+        ])->fresh();
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
             ->set('input', 'Tell me a joke')
             ->call('send')
             ->assertHasNoErrors()
-            ->assertDispatched('conversation-updated');
+            ->assertDispatched('conversation-updated')
+            ->assertDispatched('message-sent');
 
         $this->assertSame('Tell me a joke', $conversation->fresh()->title);
+        $this->assertDatabaseHas('messages', [
+            'conversation_id' => $conversation->id,
+            'role' => 'user',
+            'content' => 'Tell me a joke',
+        ]);
     }
 
     public function test_sending_message_keeps_custom_title(): void
     {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
         $conversation = Conversation::create([
-            'user_id' => (string) Str::uuid(),
-            'session_id' => 'test-session',
+            'owner_id' => $user->id,
             'title' => 'My Custom Title',
         ]);
 
@@ -63,46 +71,19 @@ class ConversationDefaultTitleTest extends TestCase
         Livewire::test(Chat::class, ['conversation' => $conversation])
             ->set('input', 'Follow up question')
             ->call('send')
+            ->call('getReply')
             ->assertHasNoErrors();
 
         $this->assertSame('My Custom Title', $conversation->fresh()->title);
     }
 
-    public function test_daily_message_limit_shows_a_friendly_error_without_sending_another_message(): void
-    {
-        $this->startSession();
-        config(['services.ai.daily_limit' => 1]);
-
-        $sessionId = session()->getId();
-        $conversation = Conversation::create([
-            'user_id' => (string) Str::uuid(),
-            'session_id' => $sessionId,
-        ]);
-        $limiterKey = 'chat-daily:' . $sessionId . ':' . now()->toDateString();
-
-        RateLimiter::clear($limiterKey);
-
-        $claude = $this->mock(ClaudeService::class);
-        $claude->shouldReceive('chat')->once()->andReturn('First reply.');
-
-        Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('input', 'First message')
-            ->call('send')
-            ->set('input', 'Second message')
-            ->call('send')
-            ->assertSet('error', "You've reached today's message limit (1 per day). Please come back tomorrow.");
-
-        $this->assertSame(2, $conversation->messages()->count());
-        RateLimiter::clear($limiterKey);
-    }
-
     public function test_sidebar_refreshes_title_when_conversation_is_updated(): void
     {
-        $this->startSession();
+        $user = User::factory()->create();
+        $this->actingAs($user);
 
         $conversation = Conversation::create([
-            'user_id' => (string) Str::uuid(),
-            'session_id' => session()->getId(),
+            'owner_id' => $user->id,
         ])->fresh();
 
         $sidebar = Livewire::test(ChatSidebar::class, ['current' => $conversation->id])

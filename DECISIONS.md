@@ -37,3 +37,15 @@ All decisions made without asking. Each entry has a reason and how to undo it.
   - Undo: revert the UI commit.
 - **Markdown code background:** `.md code` uses theme CSS variables instead of fixed colors so it matches Midnight/Forest/Plum/Ember.
   - Undo: revert `chat.blade.php` style block.
+
+## Docs and deployment prep
+- **Dockerfile** is a multi-stage draft (Node assets, Composer vendor, PHP 8.4 CLI with pdo_sqlite/pdo_mysql). It is not built or deployed. `CMD` runs `migrate --force` then `artisan serve` on port 8000 for simplicity.
+  - Undo: delete `Dockerfile`.
+- **GitHub Actions workflow** runs tests, build, and Pint on push to `main` and pull requests. It has no deploy step and has not been pushed or triggered.
+  - Undo: delete `.github/workflows/tests.yml`.
+- **Static demo** is one self-contained file at `docs-demo/index.html`. It uses fixed replies and no network calls. Not published.
+  - Undo: delete `docs-demo/index.html`.
+- **README** replaces the default Laravel README and uses screenshot placeholders in `docs/screenshots/` (images not yet captured).
+  - Undo: `git checkout main -- README.md`.
+- **`.gitignore`** now ignores runtime storage folders, logs, and local `.env.local`; `.env.example` stays tracked.
+  - Undo: `git checkout <commit>^ -- .gitignore`.

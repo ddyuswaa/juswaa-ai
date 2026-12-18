@@ -75,3 +75,10 @@
 [x-cloak] {
     display: none !important;
 }
+
+@layer base {
+    :where(a, button, input, textarea, select, [role="radio"]):focus-visible {
+        outline: 2px solid rgb(var(--color-stone-500));
+        outline-offset: 2px;
+    }
+}

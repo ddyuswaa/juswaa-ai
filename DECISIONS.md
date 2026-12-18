@@ -25,3 +25,15 @@ All decisions made without asking. Each entry has a reason and how to undo it.
   - Undo: remove the route, the header link, and the export tests.
 - **Error retry flag:** `Chat` keeps `canRetry` so "Try again" only shows for AI failures, not for rate-limit messages.
   - Undo: remove the property and show the button whenever `$error` is set.
+
+## Reliability, theme, and UI
+- **Two-step send:** `send()` saves the user message and dispatches `message-sent`; the Blade root listens and calls `getReply()`. The question shows at once and "Thinking…" shows during the second request. `regenerate()` deletes only the newest assistant reply and calls `getReply()`.
+  - Undo: call `getReply()` at the end of `send()` and remove the Alpine listener.
+- **Theme toggle persistence:** the toggle saves to `localStorage` and, for signed-in users, POSTs to `/theme` so the database value stays in sync. `theme-script` keeps an in-memory account theme during Livewire navigation, so navigation never flips back. Invalid values return 422.
+  - Undo: remove `theme.update` route and the fetch block in `theme-toggle.blade.php`.
+- **Settings theme sync:** Alpine `init()` copies the active theme into the entangled `selectedTheme`, so the highlighted option and the value Livewire saves match even when the user has no saved theme and the system prefers dark.
+  - Undo: remove the `init()` block in `custom-instructions.blade.php`.
+- **UI pass:** Breeze gray/indigo classes replaced with the stone palette; focus-visible outline added globally; sidebar rename/delete buttons are always visible on touch; message placeholder now uses readable contrast; branding is `Juswaa AI` in layouts, login/register, sidebar, settings, and navigation.
+  - Undo: revert the UI commit.
+- **Markdown code background:** `.md code` uses theme CSS variables instead of fixed colors so it matches Midnight/Forest/Plum/Ember.
+  - Undo: revert `chat.blade.php` style block.

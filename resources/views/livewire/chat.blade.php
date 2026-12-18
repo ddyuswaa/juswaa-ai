@@ -176,7 +176,7 @@
                             $event.preventDefault();
                             if ($el.value.trim() !== '') $el.form.requestSubmit();
                         }" x-on:scroll-bottom.window="$el.style.height = 'auto'"
-                    class="max-h-40 min-h-11 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-[15px] leading-6 text-stone-900 placeholder:text-stone-400 focus:ring-0 dark:text-stone-100 dark:placeholder:text-stone-500"></textarea>
+                    class="max-h-40 min-h-11 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-[15px] leading-6 text-stone-900 placeholder:text-stone-500 focus:ring-0 dark:text-stone-100 dark:placeholder:text-stone-400"></textarea>
                 <button type="submit" wire:loading.attr="disabled" wire:target="send,getReply,regenerate"
                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white transition hover:bg-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white dark:focus-visible:ring-offset-stone-950"
                     aria-label="Send message">

@@ -17,7 +17,7 @@
 
         <form method="POST" action="{{ route('chats.store') }}">
             @csrf
-            <button class="flex w-full items-center gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-stone-800 shadow-sm transition hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700">
+            <button class="flex w-full items-center gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-stone-800 shadow-sm transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" /></svg>
                 New chat
             </button>
@@ -25,7 +25,7 @@
 
         <div class="mt-7 flex items-center justify-between px-2">
             <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Recent</h2>
-            <span class="text-xs text-stone-400 dark:text-stone-500">{{ $conversations->count() }}</span>
+            <span class="text-xs text-stone-500 dark:text-stone-400">{{ $conversations->count() }}</span>
         </div>
         <ul class="mt-2 flex-1 space-y-1 overflow-y-auto pb-4">
             @forelse ($conversations as $conversation)
@@ -41,7 +41,7 @@
                         </div>
                     @else
                         <a href="{{ route('chats.show', $conversation) }}" wire:navigate @click="open = false" class="min-w-0 flex-1 truncate px-3 py-2.5 text-sm {{ $conversation->id == $current ? 'font-medium text-stone-900 dark:text-stone-100' : 'text-stone-600 dark:text-stone-300' }}">{{ $conversation->title }}</a>
-                        <div class="mr-1 flex opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                        <div class="mr-1 flex transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                             <button wire:click="startRename('{{ $conversation->id }}')" class="rounded-lg p-1.5 text-stone-500 hover:bg-white hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-white" aria-label="Rename conversation" title="Rename">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.86 4.49 2.65 2.65M4 20l4.2-.8L19.5 7.9a1.87 1.87 0 0 0-2.65-2.65L5.55 16.55 4 20Z" /></svg>
                             </button>

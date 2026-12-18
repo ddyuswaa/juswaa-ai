@@ -240,6 +240,20 @@ class SafetyAndOwnershipTest extends TestCase
         $this->assertDatabaseHas('conversations', ['id' => $conversation->id]);
     }
 
+    public function test_theme_update_route_validates_and_saves_the_theme(): void
+    {
+        $user = User::factory()->create(['theme' => null]);
+
+        $this->actingAs($user)->postJson(route('theme.update'), ['theme' => 'forest'])->assertNoContent();
+        $this->assertSame('forest', $user->fresh()->theme);
+
+        $this->actingAs($user)->postJson(route('theme.update'), ['theme' => 'neon'])->assertUnprocessable();
+        $this->assertSame('forest', $user->fresh()->theme);
+
+        auth()->logout();
+        $this->postJson(route('theme.update'), ['theme' => 'dark'])->assertUnauthorized();
+    }
+
     public function test_chat_set_theme_rejects_invalid_values(): void
     {
         $user = User::factory()->create(['theme' => 'light']);

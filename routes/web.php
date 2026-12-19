@@ -6,28 +6,62 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-Route::get('/', function () {
-    if (! auth()->check()) {
-        return redirect()->route('login');
-    }
+$ownedConversations = static function () {
+    return auth()->check()
+        ? Conversation::where('owner_id', auth()->id())
+        : Conversation::whereNull('owner_id')->where('session_id', request()->session()->getId());
+};
 
-    $conversation = Conversation::create([
+$createConversation = static function (): Conversation {
+    return Conversation::create([
         'owner_id' => auth()->id(),
+        'session_id' => request()->session()->getId(),
     ]);
+};
+
+Route::get('/', function () use ($createConversation) {
+    $conversation = $createConversation();
 
     return redirect()->route('chats.show', $conversation);
 });
 
-Route::middleware(['auth'])->group(function () {
-    Route::view('dashboard', 'dashboard')
-        ->middleware('verified')
-        ->name('dashboard');
+Route::get('/chats', function () use ($ownedConversations) {
+    return view('chats.index', ['conversations' => $ownedConversations()->latest()->get()]);
+})->name('chats.index');
 
-    Route::view('profile', 'profile')
-        ->name('profile');
+Route::post('/chats', function () use ($createConversation) {
+    return redirect()->route('chats.show', $createConversation());
+})->name('chats.store');
 
-    Route::view('settings/custom-instructions', 'settings.custom-instructions')
-        ->name('settings.custom-instructions');
+Route::get('/chats/{conversation}', function (Conversation $conversation) use ($ownedConversations) {
+    abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
+
+    return view('chats.show', ['conversation' => $conversation]);
+})->name('chats.show');
+
+Route::get('/chats/{conversation}/export', function (Conversation $conversation) use ($ownedConversations) {
+    abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
+
+    $lines = ['# '.$conversation->title, ''];
+
+    foreach ($conversation->messages()->orderBy('id')->get() as $message) {
+        $speaker = $message->role === 'user' ? 'You' : 'Juswaa AI';
+        $lines[] = '**'.$speaker.':** '.$message->content;
+        $lines[] = '';
+    }
+
+    $filename = (Str::slug($conversation->title) ?: 'chat').'.md';
+
+    return response(implode("\n", $lines), 200, [
+        'Content-Type' => 'text/markdown; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+    ]);
+})->name('chats.export');
+
+Route::middleware(['auth'])->group(function (): void {
+    Route::view('dashboard', 'dashboard')->middleware('verified')->name('dashboard');
+    Route::view('profile', 'profile')->name('profile');
+    Route::view('settings/custom-instructions', 'settings.custom-instructions')->name('settings.custom-instructions');
 
     Route::post('/theme', function (Request $request) {
         $validated = $request->validate([
@@ -38,43 +72,6 @@ Route::middleware(['auth'])->group(function () {
 
         return response()->noContent();
     })->name('theme.update');
-
-    Route::get('/chats', fn () => view('chats.index', [
-        'conversations' => Conversation::where('owner_id', auth()->id())->latest()->get(),
-    ]))->name('chats.index');
-
-    Route::post('/chats', function () {
-        $conversation = Conversation::create([
-            'owner_id' => auth()->id(),
-        ]);
-
-        return redirect()->route('chats.show', $conversation);
-    })->name('chats.store');
-
-    Route::get('/chats/{conversation}', function (Conversation $conversation) {
-        abort_unless((int) $conversation->owner_id === (int) auth()->id(), 403);
-
-        return view('chats.show', ['conversation' => $conversation]);
-    })->name('chats.show');
-
-    Route::get('/chats/{conversation}/export', function (Conversation $conversation) {
-        abort_unless((int) $conversation->owner_id === (int) auth()->id(), 403);
-
-        $lines = ['# '.$conversation->title, ''];
-
-        foreach ($conversation->messages()->orderBy('id')->get() as $message) {
-            $speaker = $message->role === 'user' ? 'You' : 'Juswaa AI';
-            $lines[] = '**'.$speaker.':** '.$message->content;
-            $lines[] = '';
-        }
-
-        $filename = (Str::slug($conversation->title) ?: 'chat').'.md';
-
-        return response(implode("\n", $lines), 200, [
-            'Content-Type' => 'text/markdown; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-        ]);
-    })->name('chats.export');
 });
 
 require __DIR__.'/auth.php';

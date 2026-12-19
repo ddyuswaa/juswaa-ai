@@ -57,7 +57,7 @@ class Chat extends Component
             return;
         }
 
-        $minuteKey = 'chat-minute:'.$user->id;
+        $minuteKey = 'chat-minute:'.($user?->id ?? hash('sha256', session()->getId()));
         $perMinute = max(1, (int) config('services.ai.per_minute_limit', 10));
 
         if (RateLimiter::tooManyAttempts($minuteKey, $perMinute)) {
@@ -191,20 +191,30 @@ class Chat extends Component
             ->all();
     }
 
-    private function ensureOwner(?Conversation $conversation = null): User
+    private function ensureOwner(?Conversation $conversation = null): ?User
     {
         $user = auth()->user();
-        abort_if($user === null, 403);
-
         $conversation ??= $this->conversation;
-        abort_unless((int) $conversation->owner_id === (int) $user->id, 403);
 
-        return $user;
+        if ($user !== null) {
+            abort_unless((int) $conversation->owner_id === (int) $user->id, 403);
+
+            return $user;
+        }
+
+        abort_unless(
+            $conversation->owner_id === null && hash_equals((string) $conversation->session_id, session()->getId()),
+            403
+        );
+
+        return null;
     }
 
-    private function hasReachedDailyLimit(User $user): bool
+    private function hasReachedDailyLimit(?User $user): bool
     {
-        $used = $this->messagesUsedToday($user);
+        $used = $user === null
+            ? $this->guestMessagesUsedToday()
+            : $this->messagesUsedToday($user);
 
         return $used >= (int) config('services.ai.daily_limit', 20);
     }
@@ -220,8 +230,24 @@ class Chat extends Component
         return (int) $user->daily_messages_used;
     }
 
-    private function recordDailyMessage(User $user): void
+    private function guestMessagesUsedToday(): int
     {
+        if (session()->get('ai_messages_date') !== now()->toDateString()) {
+            return 0;
+        }
+
+        return (int) session()->get('ai_messages_used', 0);
+    }
+
+    private function recordDailyMessage(?User $user): void
+    {
+        if ($user === null) {
+            session()->put('ai_messages_date', now()->toDateString());
+            session()->put('ai_messages_used', $this->guestMessagesUsedToday() + 1);
+
+            return;
+        }
+
         $today = now()->toDateString();
         $used = $this->messagesUsedToday($user) + 1;
 

@@ -3,7 +3,6 @@
 namespace App\Livewire;
 
 use App\Models\Conversation;
-use App\Models\User;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -79,27 +78,29 @@ class ChatSidebar extends Component
 
     public function render()
     {
+        $user = auth()->user();
+
         return view('livewire.chat-sidebar', [
-            'conversations' => Conversation::where('owner_id', $this->currentUser()->id)
+            'conversations' => Conversation::query()
+                ->when($user !== null, fn ($query) => $query->where('owner_id', $user->id))
+                ->when($user === null, fn ($query) => $query->whereNull('owner_id')->where('session_id', session()->getId()))
                 ->latest()
                 ->get(),
         ]);
     }
 
-    private function currentUser(): User
-    {
-        $user = auth()->user();
-        abort_if($user === null, 403);
-
-        return $user;
-    }
-
     private function findOwnedConversation(int|string|null $id): Conversation
     {
-        $user = $this->currentUser();
         $conversation = Conversation::findOrFail($id);
 
-        abort_unless((int) $conversation->owner_id === (int) $user->id, 403);
+        if (auth()->check()) {
+            abort_unless((int) $conversation->owner_id === (int) auth()->id(), 403);
+        } else {
+            abort_unless(
+                $conversation->owner_id === null && hash_equals((string) $conversation->session_id, session()->getId()),
+                403
+            );
+        }
 
         return $conversation;
     }

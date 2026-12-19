@@ -16,15 +16,45 @@ class SafetyAndOwnershipTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guests_cannot_reach_any_chat_page(): void
+    public function test_guests_can_create_and_use_session_owned_chats(): void
     {
-        $conversation = Conversation::create(['owner_id' => User::factory()->create()->id]);
+        $response = $this->get('/');
 
-        $this->get('/')->assertRedirect(route('login'));
-        $this->get('/chats')->assertRedirect(route('login'));
-        $this->post('/chats')->assertRedirect(route('login'));
-        $this->get(route('chats.show', $conversation))->assertRedirect(route('login'));
-        $this->get(route('chats.export', $conversation))->assertRedirect(route('login'));
+        $conversation = Conversation::firstOrFail();
+
+        $response->assertRedirect(route('chats.show', $conversation));
+        $this->assertNull($conversation->owner_id);
+        $this->assertSame(session()->getId(), $conversation->session_id);
+        $this->get('/chats')->assertOk();
+        $this->get(route('chats.show', $conversation))->assertOk();
+        $this->get(route('chats.export', $conversation))->assertOk();
+        $this->post('/chats')->assertRedirect(route('chats.show', Conversation::latest('id')->first()));
+
+        $this->mock(ClaudeService::class)
+            ->shouldReceive('chat')
+            ->once()
+            ->withArgs(fn (array $history, ?User $user): bool => $user === null)
+            ->andReturn('Hello from Juswaa AI.');
+
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->set('input', 'Hello')
+            ->call('send')
+            ->call('getReply')
+            ->assertSet('error', null);
+
+        $this->assertSame(['Hello', 'Hello from Juswaa AI.'], $conversation->messages()->orderBy('id')->pluck('content')->all());
+    }
+
+    public function test_guest_cannot_read_another_session_chat(): void
+    {
+        $conversation = Conversation::create([
+            'session_id' => 'another-session',
+            'title' => 'Private guest chat',
+        ]);
+
+        $this->get(route('chats.show', $conversation))->assertForbidden();
+        $this->get(route('chats.export', $conversation))->assertForbidden();
+        $this->get('/chats')->assertOk()->assertDontSee('Private guest chat');
     }
 
     public function test_a_user_cannot_read_or_export_another_users_chat(): void
@@ -230,14 +260,30 @@ class SafetyAndOwnershipTest extends TestCase
         $this->assertDatabaseMissing('conversations', ['id' => $conversation->id]);
     }
 
-    public function test_guests_cannot_call_sidebar_actions(): void
+    public function test_guest_can_manage_only_chats_from_their_session(): void
     {
-        $conversation = Conversation::create(['owner_id' => User::factory()->create()->id, 'title' => 'Private']);
+        $conversation = Conversation::create([
+            'session_id' => session()->getId(),
+            'title' => 'My guest chat',
+        ]);
 
         Livewire::test(ChatSidebar::class)
+            ->call('startRename', $conversation->id)
+            ->set('editingTitle', 'Renamed guest chat')
+            ->call('saveRename');
+
+        $this->assertSame('Renamed guest chat', $conversation->fresh()->title);
+
+        $otherConversation = Conversation::create([
+            'session_id' => 'another-session',
+            'title' => 'Another guest chat',
+        ]);
+
+        Livewire::test(ChatSidebar::class)
+            ->call('delete', $otherConversation->id)
             ->assertForbidden();
 
-        $this->assertDatabaseHas('conversations', ['id' => $conversation->id]);
+        $this->assertModelExists($otherConversation);
     }
 
     public function test_theme_update_route_validates_and_saves_the_theme(): void

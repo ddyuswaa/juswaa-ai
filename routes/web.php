@@ -3,6 +3,7 @@
 use App\Models\Conversation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -57,6 +58,13 @@ Route::get('/chats/{conversation}/export', function (Conversation $conversation)
         'Content-Disposition' => 'attachment; filename="'.$filename.'"',
     ]);
 })->name('chats.export');
+
+Route::get('/chats/{conversation}/messages/{message}/image', function (Conversation $conversation, \App\Models\Message $message) use ($ownedConversations) {
+    abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
+    abort_unless($message->conversation_id === $conversation->id && $message->image_path !== null, 404);
+
+    return Storage::disk('local')->response($message->image_path);
+})->name('chats.messages.image');
 
 Route::middleware(['auth'])->group(function (): void {
     Route::view('dashboard', 'dashboard')->middleware('verified')->name('dashboard');

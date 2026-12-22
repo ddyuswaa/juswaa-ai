@@ -108,6 +108,9 @@
                 @if ($message->role === 'user')
                     <div
                         class="max-w-[85%] break-words rounded-2xl rounded-br-md bg-stone-900 px-4 py-2.5 text-[15px] leading-6 text-white sm:max-w-[80%] dark:bg-stone-100 dark:text-stone-900">
+                        @if ($message->image_path)
+                            <img src="{{ route('chats.messages.image', [$conversation, $message]) }}" alt="Image attached to message" class="mb-2 max-h-80 max-w-full rounded-xl object-contain">
+                        @endif
                         {!! nl2br(e($message->content)) !!}
                     </div>
                 @else
@@ -166,6 +169,18 @@
                     {{ $message }}
                 </p>
             @enderror
+            @error('image')
+                <p role="alert" class="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{{ $message }}</p>
+            @enderror
+            @if ($image)
+                <div class="mb-3 flex items-center gap-3 rounded-xl border border-stone-200 p-2 dark:border-stone-700">
+                    @if ($image->isPreviewable())
+                        <img src="{{ $image->temporaryUrl() }}" alt="Selected image preview" class="h-16 w-16 rounded-lg object-cover">
+                    @endif
+                    <span class="min-w-0 flex-1 truncate text-sm text-stone-600 dark:text-stone-300">{{ $image->getClientOriginalName() }}</span>
+                    <button type="button" wire:click="$set('image', null)" class="rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800">Remove</button>
+                </div>
+            @endif
             <form wire:submit="send"
                 class="flex items-end gap-3 rounded-3xl border border-stone-200 bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.07)] transition focus-within:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:focus-within:border-stone-600">
                 <textarea wire:model="input" rows="1" autofocus placeholder="Message Juswaa AI..." aria-label="Message Juswaa AI"
@@ -177,6 +192,10 @@
                             if ($el.value.trim() !== '') $el.form.requestSubmit();
                         }" x-on:scroll-bottom.window="$el.style.height = 'auto'"
                     class="max-h-40 min-h-11 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-[15px] leading-6 text-stone-900 placeholder:text-stone-500 focus:ring-0 dark:text-stone-100 dark:placeholder:text-stone-400"></textarea>
+                <label class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 focus-within:ring-2 focus-within:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800" aria-label="Attach an image" title="Attach an image">
+                    <input type="file" wire:model="image" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="m21 15-5-5L5 21"/></svg>
+                </label>
                 <button type="submit" wire:loading.attr="disabled" wire:target="send,getReply,regenerate"
                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white transition hover:bg-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white dark:focus-visible:ring-offset-stone-950"
                     aria-label="Send message">

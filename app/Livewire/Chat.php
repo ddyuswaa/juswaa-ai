@@ -8,17 +8,23 @@ use App\Models\User;
 use App\Services\ClaudeService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class Chat extends Component
 {
+    use WithFileUploads;
+
     /** Maximum number of past messages sent to the AI per request. */
     public const int HISTORY_LIMIT = 30;
 
     public Conversation $conversation;
 
     public string $input = '';
+
+    public $image = null;
 
     public ?string $error = null;
 
@@ -32,6 +38,32 @@ class Chat extends Component
     }
 
     /**
+     * Livewire can receive a web-server error page when the request exceeds PHP's upload limit.
+     * Treat malformed upload responses as a validation error instead of parsing them as JSON.
+     */
+    public function _uploadErrored(string $name, ?string $errorsInJson, bool $isMultiple): void
+    {
+        $this->dispatch('upload:errored', name: $name)->self();
+
+        $errors = is_string($errorsInJson) ? json_decode($errorsInJson, true) : null;
+        $messages = $errors['errors'] ?? null;
+
+        if (! is_array($messages)) {
+            $this->addError($name, 'The image could not be uploaded. Try a smaller image and check the server upload size limit.');
+
+            return;
+        }
+
+        foreach ($messages as $field => $fieldMessages) {
+            $fieldName = $isMultiple ? str_replace('files', $name, $field) : str_replace('files.0', $name, $field);
+
+            foreach ((array) $fieldMessages as $message) {
+                $this->addError($fieldName, $message);
+            }
+        }
+    }
+
+    /**
      * Save the question right away. The view then calls getReply() in a
      * second request so the question appears before the AI answers.
      */
@@ -41,11 +73,14 @@ class Chat extends Component
         $this->error = null;
         $this->canRetry = false;
 
-        $this->validate(['input' => 'required|string|max:5000']);
+        $this->validate([
+            'input' => ['nullable', 'string', 'max:5000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+        ]);
 
         $text = trim($this->input);
 
-        if ($text === '') {
+        if ($text === '' && $this->image === null) {
             $this->addError('input', 'Please type a message first.');
 
             return;
@@ -69,14 +104,18 @@ class Chat extends Component
 
         RateLimiter::hit($minuteKey, 60);
 
+        $imagePath = $this->image?->store('chat-images/'.$this->conversation->id, 'local');
+
         $this->conversation->messages()->create([
             'role' => 'user',
-            'content' => $text,
+            'content' => $text !== '' ? $text : 'What is in this image?',
+            'image_path' => $imagePath,
         ]);
 
         $this->input = '';
+        $this->image = null;
 
-        if (in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
+        if ($text !== '' && in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
             $this->conversation->update(['title' => str($text)->limit(40)]);
         }
 
@@ -167,7 +206,7 @@ class Chat extends Component
     /**
      * Build the AI history: the last 30 messages, starting with a user message.
      *
-     * @return array<int, array{role: string, content: string}>
+     * @return array<int, array{role: string, content: string|array<int, array<string, mixed>>}>
      */
     private function buildHistory(): array
     {
@@ -175,7 +214,7 @@ class Chat extends Component
         $messages = $this->conversation->messages()
             ->orderByDesc('id')
             ->limit(self::HISTORY_LIMIT)
-            ->get(['role', 'content'])
+            ->get(['role', 'content', 'image_path'])
             ->reverse()
             ->values();
 
@@ -184,10 +223,20 @@ class Chat extends Component
         }
 
         return $messages
-            ->map(fn ($message): array => [
-                'role' => $message->role,
-                'content' => $message->content,
-            ])
+            ->map(function ($message): array {
+                $content = [['type' => 'text', 'text' => $message->content]];
+
+                if ($message->image_path !== null && Storage::disk('local')->exists($message->image_path)) {
+                    $mimeType = Storage::disk('local')->mimeType($message->image_path) ?: 'image/jpeg';
+                    $imageData = base64_encode(Storage::disk('local')->get($message->image_path));
+                    $content[] = ['type' => 'image_url', 'image_url' => ['url' => "data:{$mimeType};base64,{$imageData}"]];
+                }
+
+                return [
+                    'role' => $message->role,
+                    'content' => count($content) === 1 ? $message->content : $content,
+                ];
+            })
             ->all();
     }
 

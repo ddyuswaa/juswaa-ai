@@ -1,6 +1,6 @@
-# Juswaa AI
+# Ddyuswaa
 
-Juswaa AI is a personal AI chat app built with Laravel, Livewire, and Tailwind CSS. You sign in, keep separate chats, pick how the AI replies, and switch between light and colored dark themes.
+Ddyuswaa is a personal AI chat app built with Laravel, Livewire, and Tailwind CSS. You sign in, keep separate chats, pick how the AI replies, and switch between light and colored dark themes.
 
 ## Features
 
@@ -22,7 +22,7 @@ Juswaa AI is a personal AI chat app built with Laravel, Livewire, and Tailwind C
 - `docs/screenshots/chat-dark.png` — the same chat in Dark theme (or one of the color themes).
 - `docs/screenshots/settings.png` — Settings page showing tone, language, custom instructions, and the theme picker.
 - `docs/screenshots/mobile.png` — 375px-wide phone view with the sidebar menu open.
-- `docs/screenshots/login.png` — login page with Juswaa AI branding.
+- `docs/screenshots/login.png` — login page with Ddyuswaa branding.
 
 ```md
 ![Chat in light theme](docs/screenshots/chat-light.png)
@@ -72,7 +72,7 @@ Never commit real values. `.env.example` has safe placeholders only.
 
 | Name | Purpose |
 | --- | --- |
-| `APP_NAME` | App name shown in branding (`Juswaa AI`) |
+| `APP_NAME` | App name shown in branding (`Ddyuswaa`) |
 | `APP_ENV` | `local` or `production` |
 | `APP_KEY` | Laravel encryption key |
 | `APP_DEBUG` | `false` in production |

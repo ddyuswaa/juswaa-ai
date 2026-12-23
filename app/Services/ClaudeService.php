@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\AiServiceException;
 use App\Models\User;
+use Generator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -112,11 +113,7 @@ PROMPT;
                 'status' => $response->status(),
                 'body' => mb_substr($response->body(), 0, 500),   // trimmed to keep the log small
             ]);
-            throw new AiServiceException(
-                $response->status() === 429
-                ? 'The AI is busy right now. Please wait a moment and try again.'
-                : 'The AI service is temporarily unavailable. Please try again.'
-            );
+            throw new AiServiceException($this->failureMessage($response->status()));
         }
 
         $reply = $response->json('choices.0.message.content');
@@ -136,6 +133,87 @@ PROMPT;
         }
 
         return $reply;
+    }
+
+    /**
+     * Send the conversation to the AI and yield the reply in pieces as they arrive.
+     *
+     * This is the same endpoint as chat(), with "stream": true. The API answers
+     * with Server-Sent Events. Each event carries a small piece of text in
+     * choices[0].delta.content, and the last event is "data: [DONE]".
+     *
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return Generator<int, string>
+     *
+     * @throws AiServiceException With a user-safe message when anything goes wrong.
+     */
+    public function streamChat(array $messages, ?User $user = null): Generator
+    {
+        set_time_limit(180);
+
+        $url = config('services.ai.url');
+        $model = config('services.ai.model');
+
+        if (! $url || ! $model) {
+            Log::error('AI is not configured. Check AI_BASE_URL and AI_MODEL in .env.');
+            throw new AiServiceException('The AI service is not set up yet.');
+        }
+
+        try {
+            $response = Http::withToken((string) config('services.ai.key') ?: 'none')
+                ->withOptions(['stream' => true])
+                ->connectTimeout(10)   // give up if the server can't be reached in 10s
+                ->timeout(120)         // stop a stalled stream after 120s
+                ->post(rtrim($url, '/').'/chat/completions', [
+                    'model' => $model,
+                    'messages' => array_merge(
+                        [['role' => 'system', 'content' => $this->systemPrompt($user)]],
+                        $messages
+                    ),
+                    'max_tokens' => self::MAX_TOKENS,
+                    'stream' => true,
+                    'reasoning_effort' => 'low',
+                ]);
+        } catch (ConnectionException $e) {
+            Log::warning('AI stream timed out or could not connect.', ['error' => $e->getMessage()]);
+            throw new AiServiceException('The AI took too long to respond. Please try again.', 0, $e);
+        }
+
+        if ($response->failed()) {
+            Log::error('AI stream request failed.', [
+                'status' => $response->status(),
+                'body' => mb_substr($response->body(), 0, 500),
+            ]);
+            throw new AiServiceException($this->failureMessage($response->status()));
+        }
+
+        $body = $response->toPsrResponse()->getBody();
+        $buffer = '';
+
+        while (! $body->eof()) {
+            $buffer .= $body->read(1024);
+
+            while (($position = strpos($buffer, "\n")) !== false) {
+                $line = trim(substr($buffer, 0, $position));
+                $buffer = substr($buffer, $position + 1);
+
+                if (! str_starts_with($line, 'data:')) {
+                    continue;
+                }
+
+                $data = trim(substr($line, 5));
+
+                if ($data === '[DONE]') {
+                    return;
+                }
+
+                $text = json_decode($data, true)['choices'][0]['delta']['content'] ?? '';
+
+                if (is_string($text) && $text !== '') {
+                    yield $text;
+                }
+            }
+        }
     }
 
     /**
@@ -174,6 +252,23 @@ PROMPT;
         }
 
         return $prompt;
+    }
+
+    /**
+     * Turn an HTTP error status into a short message that is safe to show.
+     */
+    private function failureMessage(int $status): string
+    {
+        // A wrong or missing API key is a setup problem, not the user's fault.
+        if (in_array($status, [400, 401, 403], true)) {
+            return 'The AI service is not set up correctly. Please check the API key. If the problem continues, contact the site owner.';
+        }
+
+        if ($status === 429) {
+            return 'The AI is busy right now. Please wait a moment and try again.';
+        }
+
+        return 'The AI service is temporarily unavailable. Please try again.';
     }
 
     /**

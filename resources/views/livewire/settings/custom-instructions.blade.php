@@ -35,7 +35,7 @@
         <section id="ai-replies" class="scroll-mt-8 space-y-6">
             <header>
                 <h2 class="text-base font-semibold text-stone-900 dark:text-stone-100">AI replies</h2>
-                <p class="mt-1 text-sm leading-6 text-stone-500 dark:text-stone-400">Choose how Juswaa AI answers you. Changes apply to your next reply.</p>
+                <p class="mt-1 text-sm leading-6 text-stone-500 dark:text-stone-400">Choose how Ddyuswaa answers you. Changes apply to your next reply.</p>
             </header>
 
             <div>

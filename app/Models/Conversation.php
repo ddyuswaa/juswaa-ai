@@ -16,6 +16,14 @@ class Conversation extends Model
         'user_id',
         'session_id',
         'title',
+        'saved_at',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'saved_at' => 'datetime',
     ];
 
     /**

@@ -1,4 +1,4 @@
-# Draft production image for Juswaa AI. Not built or deployed yet.
+# Draft production image for Ddyuswaa. Not built or deployed yet.
 # Copy .env settings at runtime (do not bake secrets into the image).
 
 FROM node:22-alpine AS assets

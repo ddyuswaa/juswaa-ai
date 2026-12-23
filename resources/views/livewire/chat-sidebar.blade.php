@@ -7,7 +7,7 @@
         <div class="flex items-center justify-between px-2 pb-6">
             <a href="{{ route('chats.index') }}" class="flex items-center gap-2.5 rounded-lg text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100" wire:navigate>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>
-                Juswaa AI
+                Ddyuswaa
             </a>
             <x-theme-toggle />
             <button @click="open = false" class="rounded-lg p-2 text-stone-500 hover:bg-stone-200 md:hidden dark:text-stone-400 dark:hover:bg-stone-800" aria-label="Close sidebar">
@@ -23,11 +23,34 @@
             </button>
         </form>
 
-        <div class="mt-7 flex items-center justify-between px-2">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Recent</h2>
+        <div class="relative mt-3">
+            <label for="chat-search" class="sr-only">Search chats</label>
+            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500 dark:text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-3.5-3.5" /></svg>
+            <input id="chat-search" type="search" wire:model.live.debounce.300ms="search" maxlength="100"
+                placeholder="Search chats" autocomplete="off"
+                class="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-9 text-sm text-stone-800 placeholder:text-stone-500 focus:border-stone-400 focus:ring-stone-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-400" />
+            @if ($search !== '')
+                <button type="button" wire:click="clearSearch"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-500 hover:bg-stone-200 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-white"
+                    aria-label="Clear search" title="Clear search">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+                </button>
+            @endif
+        </div>
+
+        <div class="mt-5 flex items-center justify-between gap-2 px-1">
+            <div class="flex gap-1 rounded-xl bg-stone-200/60 p-0.5 dark:bg-stone-800/80" role="tablist" aria-label="Chat lists">
+                <button wire:click="showAll" role="tab" aria-selected="{{ $filter === 'all' ? 'true' : 'false' }}"
+                    class="rounded-[10px] px-2.5 py-1 text-xs font-medium transition {{ $filter === 'all' ? 'bg-white text-stone-900 shadow-sm dark:bg-stone-700 dark:text-stone-100' : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100' }}">Recent</button>
+                <button wire:click="showSaved" role="tab" aria-selected="{{ $filter === 'saved' ? 'true' : 'false' }}"
+                    class="flex items-center gap-1 rounded-[10px] px-2.5 py-1 text-xs font-medium transition {{ $filter === 'saved' ? 'bg-white text-stone-900 shadow-sm dark:bg-stone-700 dark:text-stone-100' : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100' }}">
+                    Saved
+                    <span class="text-[10px] tabular-nums text-stone-500 dark:text-stone-400">{{ $savedCount }}</span>
+                </button>
+            </div>
             <span class="text-xs text-stone-500 dark:text-stone-400">{{ $conversations->count() }}</span>
         </div>
-        <ul class="mt-2 flex-1 space-y-1 overflow-y-auto pb-4">
+        <ul class="mt-2 flex-1 space-y-1 overflow-y-auto pb-4" aria-live="polite">
             @forelse ($conversations as $conversation)
                 <li wire:key="chat-{{ $conversation->id }}" class="group relative flex items-center rounded-xl {{ $conversation->id == $current ? 'bg-stone-200/80 dark:bg-stone-800' : 'hover:bg-stone-200/60 dark:hover:bg-stone-800/70' }}">
                     @if ($editingId == $conversation->id)
@@ -40,8 +63,20 @@
                             <button wire:click="cancelRename" class="rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-white dark:text-stone-400 dark:hover:bg-stone-700">Cancel</button>
                         </div>
                     @else
-                        <a href="{{ route('chats.show', $conversation) }}" wire:navigate @click="open = false" class="min-w-0 flex-1 truncate px-3 py-2.5 text-sm {{ $conversation->id == $current ? 'font-medium text-stone-900 dark:text-stone-100' : 'text-stone-600 dark:text-stone-300' }}">{{ $conversation->title }}</a>
+                        <div class="min-w-0 flex-1">
+                            <a href="{{ route('chats.show', $conversation) }}" wire:navigate @click="open = false"
+                                class="block truncate px-3 text-sm {{ isset($hints[$conversation->id]) ? 'pt-2.5 pb-0.5' : 'py-2.5' }} {{ $conversation->id == $current ? 'font-medium text-stone-900 dark:text-stone-100' : 'text-stone-600 dark:text-stone-300' }}">{{ $conversation->title }}</a>
+                            @if (isset($hints[$conversation->id]))
+                                <p class="truncate px-3 pb-2 text-xs text-stone-500 dark:text-stone-400">{{ $hints[$conversation->id] }}</p>
+                            @endif
+                        </div>
                         <div class="mr-1 flex transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                            <button wire:click="toggleSaved('{{ $conversation->id }}')" aria-pressed="{{ $conversation->saved_at !== null ? 'true' : 'false' }}"
+                                class="rounded-lg p-1.5 hover:bg-white dark:hover:bg-stone-700 {{ $conversation->saved_at !== null ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400' : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white' }}"
+                                aria-label="{{ $conversation->saved_at !== null ? 'Remove from saved' : 'Save conversation' }}"
+                                title="{{ $conversation->saved_at !== null ? 'Remove from saved' : 'Save' }}">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="{{ $conversation->saved_at !== null ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.2 5.9-.8Z" /></svg>
+                            </button>
                             <button wire:click="startRename('{{ $conversation->id }}')" class="rounded-lg p-1.5 text-stone-500 hover:bg-white hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-white" aria-label="Rename conversation" title="Rename">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.86 4.49 2.65 2.65M4 20l4.2-.8L19.5 7.9a1.87 1.87 0 0 0-2.65-2.65L5.55 16.55 4 20Z" /></svg>
                             </button>
@@ -52,7 +87,15 @@
                     @endif
                 </li>
             @empty
-                <li class="px-3 py-3 text-sm leading-5 text-stone-500 dark:text-stone-400">Your conversations will show up here.</li>
+                <li class="px-3 py-3 text-sm leading-5 text-stone-500 dark:text-stone-400">
+                    @if ($searching)
+                        No chats match your search.
+                    @elseif ($filter === 'saved')
+                        No saved chats yet. Use the star to save a chat.
+                    @else
+                        Your conversations will show up here.
+                    @endif
+                </li>
             @endforelse
         </ul>
 

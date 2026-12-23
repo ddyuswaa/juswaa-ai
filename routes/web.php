@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\ChatStreamController;
 use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -40,13 +43,15 @@ Route::get('/chats/{conversation}', function (Conversation $conversation) use ($
     return view('chats.show', ['conversation' => $conversation]);
 })->name('chats.show');
 
+Route::post('/chats/{conversation}/stream', ChatStreamController::class)->name('chats.stream');
+
 Route::get('/chats/{conversation}/export', function (Conversation $conversation) use ($ownedConversations) {
     abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
 
     $lines = ['# '.$conversation->title, ''];
 
     foreach ($conversation->messages()->orderBy('id')->get() as $message) {
-        $speaker = $message->role === 'user' ? 'You' : 'Juswaa AI';
+        $speaker = $message->role === 'user' ? 'You' : 'Ddyuswaa';
         $lines[] = '**'.$speaker.':** '.$message->content;
         $lines[] = '';
     }
@@ -59,7 +64,7 @@ Route::get('/chats/{conversation}/export', function (Conversation $conversation)
     ]);
 })->name('chats.export');
 
-Route::get('/chats/{conversation}/messages/{message}/image', function (Conversation $conversation, \App\Models\Message $message) use ($ownedConversations) {
+Route::get('/chats/{conversation}/messages/{message}/image', function (Conversation $conversation, Message $message) use ($ownedConversations) {
     abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
     abort_unless($message->conversation_id === $conversation->id && $message->image_path !== null, 404);
 
@@ -73,7 +78,7 @@ Route::middleware(['auth'])->group(function (): void {
 
     Route::post('/theme', function (Request $request) {
         $validated = $request->validate([
-            'theme' => ['required', 'string', Rule::in(array_keys(\App\Models\User::THEMES))],
+            'theme' => ['required', 'string', Rule::in(array_keys(User::THEMES))],
         ]);
 
         $request->user()->update(['theme' => $validated['theme']]);

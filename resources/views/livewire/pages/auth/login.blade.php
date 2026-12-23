@@ -26,7 +26,7 @@ new #[Layout('layouts.guest')] class extends Component
 
 <div>
     <h1 class="mb-1 text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">{{ __('Welcome back') }}</h1>
-    <p class="mb-5 text-sm text-stone-500 dark:text-stone-400">{{ __('Log in to continue to :app.', ['app' => 'Juswaa AI']) }}</p>
+    <p class="mb-5 text-sm text-stone-500 dark:text-stone-400">{{ __('Log in to continue to :app.', ['app' => 'Ddyuswaa']) }}</p>
 
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />

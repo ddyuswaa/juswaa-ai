@@ -5,10 +5,10 @@ namespace App\Livewire;
 use App\Exceptions\AiServiceException;
 use App\Models\Conversation;
 use App\Models\User;
+use App\Services\AiUsage;
+use App\Services\ChatHistory;
 use App\Services\ClaudeService;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -67,7 +67,7 @@ class Chat extends Component
      * Save the question right away. The view then calls getReply() in a
      * second request so the question appears before the AI answers.
      */
-    public function send(): void
+    public function send(AiUsage $usage): void
     {
         $user = $this->ensureOwner();
         $this->error = null;
@@ -86,8 +86,8 @@ class Chat extends Component
             return;
         }
 
-        if ($this->hasReachedDailyLimit($user)) {
-            $this->error = $this->dailyLimitMessage();
+        if ($usage->hasReachedDailyLimit($user)) {
+            $this->error = $usage->dailyLimitMessage();
 
             return;
         }
@@ -126,7 +126,7 @@ class Chat extends Component
     /**
      * Ask the AI for a reply to the latest user message.
      */
-    public function getReply(ClaudeService $claude): void
+    public function getReply(ClaudeService $claude, AiUsage $usage, ChatHistory $history): void
     {
         $user = $this->ensureOwner();
         $this->error = null;
@@ -138,14 +138,14 @@ class Chat extends Component
             return;
         }
 
-        if ($this->hasReachedDailyLimit($user)) {
-            $this->error = $this->dailyLimitMessage();
+        if ($usage->hasReachedDailyLimit($user)) {
+            $this->error = $usage->dailyLimitMessage();
 
             return;
         }
 
         try {
-            $reply = $claude->chat($this->buildHistory(), $user);
+            $reply = $claude->chat($history->build($this->conversation, self::HISTORY_LIMIT), $user);
         } catch (AiServiceException $exception) {
             $this->error = $exception->getMessage();
             $this->canRetry = true;
@@ -164,7 +164,7 @@ class Chat extends Component
             'content' => $reply,
         ]);
 
-        $this->recordDailyMessage($user);
+        $usage->recordMessage($user);
 
         $this->dispatch('conversation-updated');
         $this->dispatch('scroll-bottom');
@@ -173,7 +173,7 @@ class Chat extends Component
     /**
      * Replace the newest assistant reply with a fresh one.
      */
-    public function regenerate(ClaudeService $claude): void
+    public function regenerate(ClaudeService $claude, AiUsage $usage, ChatHistory $history): void
     {
         $this->ensureOwner();
         $this->error = null;
@@ -187,7 +187,7 @@ class Chat extends Component
 
         $lastMessage->delete();
 
-        $this->getReply($claude);
+        $this->getReply($claude, $usage, $history);
     }
 
     public function setTheme(string $theme): void
@@ -201,43 +201,6 @@ class Chat extends Component
         if ($user !== null) {
             $user->update(['theme' => $validated['theme']]);
         }
-    }
-
-    /**
-     * Build the AI history: the last 30 messages, starting with a user message.
-     *
-     * @return array<int, array{role: string, content: string|array<int, array<string, mixed>>}>
-     */
-    private function buildHistory(): array
-    {
-        /** @var Collection<int, \App\Models\Message> $messages */
-        $messages = $this->conversation->messages()
-            ->orderByDesc('id')
-            ->limit(self::HISTORY_LIMIT)
-            ->get(['role', 'content', 'image_path'])
-            ->reverse()
-            ->values();
-
-        while ($messages->isNotEmpty() && $messages->first()->role !== 'user') {
-            $messages->shift();
-        }
-
-        return $messages
-            ->map(function ($message): array {
-                $content = [['type' => 'text', 'text' => $message->content]];
-
-                if ($message->image_path !== null && Storage::disk('local')->exists($message->image_path)) {
-                    $mimeType = Storage::disk('local')->mimeType($message->image_path) ?: 'image/jpeg';
-                    $imageData = base64_encode(Storage::disk('local')->get($message->image_path));
-                    $content[] = ['type' => 'image_url', 'image_url' => ['url' => "data:{$mimeType};base64,{$imageData}"]];
-                }
-
-                return [
-                    'role' => $message->role,
-                    'content' => count($content) === 1 ? $message->content : $content,
-                ];
-            })
-            ->all();
     }
 
     private function ensureOwner(?Conversation $conversation = null): ?User
@@ -257,60 +220,6 @@ class Chat extends Component
         );
 
         return null;
-    }
-
-    private function hasReachedDailyLimit(?User $user): bool
-    {
-        $used = $user === null
-            ? $this->guestMessagesUsedToday()
-            : $this->messagesUsedToday($user);
-
-        return $used >= (int) config('services.ai.daily_limit', 20);
-    }
-
-    private function messagesUsedToday(User $user): int
-    {
-        $today = now()->toDateString();
-
-        if ($user->daily_messages_date === null || $user->daily_messages_date->toDateString() !== $today) {
-            return 0;
-        }
-
-        return (int) $user->daily_messages_used;
-    }
-
-    private function guestMessagesUsedToday(): int
-    {
-        if (session()->get('ai_messages_date') !== now()->toDateString()) {
-            return 0;
-        }
-
-        return (int) session()->get('ai_messages_used', 0);
-    }
-
-    private function recordDailyMessage(?User $user): void
-    {
-        if ($user === null) {
-            session()->put('ai_messages_date', now()->toDateString());
-            session()->put('ai_messages_used', $this->guestMessagesUsedToday() + 1);
-
-            return;
-        }
-
-        $today = now()->toDateString();
-        $used = $this->messagesUsedToday($user) + 1;
-
-        $user->forceFill([
-            'daily_messages_used' => $used,
-            'daily_messages_date' => $today,
-        ])->save();
-    }
-
-    private function dailyLimitMessage(): string
-    {
-        $dailyLimit = (int) config('services.ai.daily_limit', 20);
-
-        return "You've reached today's message limit ({$dailyLimit} per day). Please come back tomorrow.";
     }
 
     public function render()

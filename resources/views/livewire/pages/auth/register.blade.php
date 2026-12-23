@@ -52,7 +52,7 @@ new #[Layout('layouts.guest')] class extends Component
 
 <div>
     <h1 class="mb-1 text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">{{ __('Create an account') }}</h1>
-    <p class="mb-5 text-sm text-stone-500 dark:text-stone-400">{{ __('Juswaa AI is invite-only. Enter your invite code to join.') }}</p>
+    <p class="mb-5 text-sm text-stone-500 dark:text-stone-400">{{ __('Ddyuswaa is invite-only. Enter your invite code to join.') }}</p>
 
     <form wire:submit="register">
         <!-- Name -->

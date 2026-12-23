@@ -1,6 +1,59 @@
-<section class="flex min-h-screen flex-col" x-data
+<section class="flex min-h-screen flex-col"
+    x-data="{
+        streaming: false,
+        streamText: '',
+        streamError: null,
+        streamUrl: '{{ route('chats.stream', $conversation) }}',
+        async startStream() {
+            if (this.streaming) { return; }
+            this.streaming = true;
+            this.streamText = '';
+            this.streamError = null;
+            try {
+                const response = await fetch(this.streamUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'text/event-stream',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                if (!response.ok || !response.body) { throw new Error('stream failed'); }
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let finished = false;
+                while (!finished) {
+                    const { value, done } = await reader.read();
+                    if (done) { break; }
+                    buffer += decoder.decode(value, { stream: true });
+                    const parts = buffer.split('\n\n');
+                    buffer = parts.pop();
+                    for (const part of parts) {
+                        const line = part.split('\n').find((row) => row.startsWith('data:'));
+                        if (!line) { continue; }
+                        const payload = JSON.parse(line.slice(5).trim());
+                        if (payload.text) { this.streamText += payload.text; }
+                        if (payload.error) { this.streamError = payload.error; this.streamText = ''; finished = true; }
+                        if (payload.done) { finished = true; }
+                    }
+                }
+                await reader.cancel();
+                if (!this.streamError) {
+                    window.dispatchEvent(new CustomEvent('stream-finished'));
+                }
+            } catch (error) {
+                this.streamText = '';
+                this.streamError = 'Sorry, the reply could not be loaded. Please try again.';
+            } finally {
+                this.streaming = false;
+                setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 50);
+            }
+        }
+    }"
     x-init="$nextTick(() => window.scrollTo(0, document.documentElement.scrollHeight))"
-    x-on:message-sent.window="$nextTick(() => $wire.getReply())"
+    x-on:message-sent.window="$nextTick(() => startStream())"
+    x-on:stream-finished.window="streamText = ''; $wire.$refresh()"
     x-on:scroll-bottom.window="$nextTick(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }))">
     <header
         class="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-stone-100 bg-white/90 px-4 pl-16 backdrop-blur md:px-8 dark:border-stone-800 dark:bg-stone-950/90">
@@ -143,6 +196,20 @@
             </div>
         @endforeach
 
+        <div x-show="streamText !== ''" class="flex justify-start" role="status" aria-live="polite">
+            <div class="flex w-full gap-3">
+                <div class="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-900 text-[11px] font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
+                    aria-hidden="true">J</div>
+                <div class="min-w-0 flex-1">
+                    <div class="whitespace-pre-wrap break-words text-[15px] leading-7 text-stone-800 dark:text-stone-200"><span x-text="streamText"></span><span class="ml-0.5 inline-block h-4 w-1 animate-pulse align-middle bg-stone-400 dark:bg-stone-500" aria-hidden="true"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="streaming && streamText === ''" class="flex justify-start" role="status" aria-live="polite">
+            <div class="animate-pulse text-[15px] text-stone-500 dark:text-stone-400">Thinking…</div>
+        </div>
+
         <div wire:loading wire:target="getReply,regenerate,send" class="flex justify-start" role="status" aria-live="polite">
             <div class="animate-pulse text-[15px] text-stone-500 dark:text-stone-400">Thinking…</div>
         </div>
@@ -163,6 +230,14 @@
                     @endif
                 </div>
             @endif
+            <div x-show="streamError" x-cloak role="alert"
+                class="mb-3 flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
+                <p x-text="streamError"></p>
+                <button type="button" x-on:click="startStream()"
+                    class="shrink-0 rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:border-red-800 dark:hover:bg-red-900">
+                    Try again
+                </button>
+            </div>
             @error('input')
                 <p role="alert"
                     class="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -183,10 +258,11 @@
             @endif
             <form wire:submit="send"
                 class="flex items-end gap-3 rounded-3xl border border-stone-200 bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.07)] transition focus-within:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:focus-within:border-stone-600">
-                <textarea wire:model="input" rows="1" autofocus placeholder="Message Juswaa AI..." aria-label="Message Juswaa AI"
+                <textarea wire:model="input" rows="1" autofocus placeholder="Message Ddyuswaa..." aria-label="Message Ddyuswaa"
                     wire:loading.attr="readonly" wire:target="send,getReply,regenerate" x-data
                     x-on:input="$el.style.height = 'auto'; $el.style.height = Math.min($el.scrollHeight, 160) + 'px'"
                     x-on:keydown.enter="
+                        if (streaming) { $event.preventDefault(); return; }
                         if (! $event.shiftKey && ! $event.isComposing && $event.keyCode !== 229) {
                             $event.preventDefault();
                             if ($el.value.trim() !== '') $el.form.requestSubmit();
@@ -197,6 +273,7 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="m21 15-5-5L5 21"/></svg>
                 </label>
                 <button type="submit" wire:loading.attr="disabled" wire:target="send,getReply,regenerate"
+                    :disabled="streaming"
                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white transition hover:bg-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white dark:focus-visible:ring-offset-stone-950"
                     aria-label="Send message">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

@@ -25,7 +25,7 @@ new class extends Component
                 <div class="flex shrink-0 items-center">
                     <a href="{{ route('chats.index') }}" wire:navigate class="flex items-center gap-2 rounded-lg text-base font-semibold tracking-tight text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-100">
                         <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>
-                        Juswaa AI
+                        Ddyuswaa
                     </a>
                 </div>
 

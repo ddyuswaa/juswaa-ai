@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>Juswaa AI</title>
+        <title>Ddyuswaa</title>
 
         <x-theme-script />
 
@@ -24,7 +24,7 @@
             <div>
                 <a href="/" wire:navigate class="flex flex-col items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400">
                     <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-lg font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>
-                    <span class="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">Juswaa AI</span>
+                    <span class="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">Ddyuswaa</span>
                 </a>
             </div>
 

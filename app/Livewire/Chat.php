@@ -2,69 +2,192 @@
 
 namespace App\Livewire;
 
+use App\Exceptions\AiServiceException;
 use App\Models\Conversation;
 use App\Models\User;
+use App\Services\AiUsage;
+use App\Services\ChatHistory;
 use App\Services\ClaudeService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class Chat extends Component
 {
+    use WithFileUploads;
+
+    /** Maximum number of past messages sent to the AI per request. */
+    public const int HISTORY_LIMIT = 30;
+
     public Conversation $conversation;
 
     public string $input = '';
 
+    public $image = null;
+
     public ?string $error = null;
 
-    public function send(ClaudeService $claude): void
+    public bool $canRetry = false;
+
+    public function mount(Conversation $conversation): void
     {
-        $this->validate(['input' => 'required|string|max:5000']);
+        $this->ensureOwner($conversation);
+
+        $this->conversation = $conversation;
+    }
+
+    /**
+     * Livewire can receive a web-server error page when the request exceeds PHP's upload limit.
+     * Treat malformed upload responses as a validation error instead of parsing them as JSON.
+     */
+    public function _uploadErrored(string $name, ?string $errorsInJson, bool $isMultiple): void
+    {
+        $this->dispatch('upload:errored', name: $name)->self();
+
+        $errors = is_string($errorsInJson) ? json_decode($errorsInJson, true) : null;
+        $messages = $errors['errors'] ?? null;
+
+        if (! is_array($messages)) {
+            $this->addError($name, 'The image could not be uploaded. Try a smaller image and check the server upload size limit.');
+
+            return;
+        }
+
+        foreach ($messages as $field => $fieldMessages) {
+            $fieldName = $isMultiple ? str_replace('files', $name, $field) : str_replace('files.0', $name, $field);
+
+            foreach ((array) $fieldMessages as $message) {
+                $this->addError($fieldName, $message);
+            }
+        }
+    }
+
+    /**
+     * Save the question right away. The view then calls getReply() in a
+     * second request so the question appears before the AI answers.
+     */
+    public function send(AiUsage $usage): void
+    {
+        $user = $this->ensureOwner();
         $this->error = null;
+        $this->canRetry = false;
 
-        $text = $this->input;
-        $dailyLimit = (int) config('services.ai.daily_limit', 20);
-        $limiterKey = 'chat-daily:'.session()->getId().':'.now()->toDateString();
+        $this->validate([
+            'input' => ['nullable', 'string', 'max:5000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+        ]);
 
-        if (RateLimiter::tooManyAttempts($limiterKey, $dailyLimit)) {
-            $this->error = "You've reached today's message limit ({$dailyLimit} per day). Please come back tomorrow.";
+        $text = trim($this->input);
+
+        if ($text === '' && $this->image === null) {
+            $this->addError('input', 'Please type a message first.');
+
+            return;
+        }
+
+        if ($usage->hasReachedDailyLimit($user)) {
+            $this->error = $usage->dailyLimitMessage();
 
             return;
         }
 
-        $history = $this->conversation->messages()
-            ->orderBy('id')
-            ->get(['role', 'content'])
-            ->toArray();
-        $history[] = ['role' => 'user', 'content' => $text];
+        $minuteKey = 'chat-minute:'.($user?->id ?? hash('sha256', session()->getId()));
+        $perMinute = max(1, (int) config('services.ai.per_minute_limit', 10));
 
-        RateLimiter::hit($limiterKey, max(1, (int) now()->endOfDay()->diffInSeconds(now())));
-
-        try {
-            $reply = $claude->chat($history, auth()->user());
-        } catch (\Throwable $e) {
-            report($e);
-            $this->error = 'Sorry, your message could not be sent right now. Please try again shortly.';
+        if (RateLimiter::tooManyAttempts($minuteKey, $perMinute)) {
+            $seconds = RateLimiter::availableIn($minuteKey);
+            $this->error = "You are sending messages too quickly. Please wait {$seconds} seconds and try again.";
 
             return;
         }
+
+        RateLimiter::hit($minuteKey, 60);
+
+        $imagePath = $this->image?->store('chat-images/'.$this->conversation->id, 'local');
 
         $this->conversation->messages()->create([
             'role' => 'user',
-            'content' => $text,
+            'content' => $text !== '' ? $text : 'What is in this image?',
+            'image_path' => $imagePath,
         ]);
+
+        $this->input = '';
+        $this->image = null;
+
+        if ($text !== '' && in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
+            $this->conversation->update(['title' => str($text)->limit(40)]);
+        }
+
+        $this->dispatch('conversation-updated');
+        $this->dispatch('message-sent');
+    }
+
+    /**
+     * Ask the AI for a reply to the latest user message.
+     */
+    public function getReply(ClaudeService $claude, AiUsage $usage, ChatHistory $history): void
+    {
+        $user = $this->ensureOwner();
+        $this->error = null;
+        $this->canRetry = false;
+
+        $lastMessage = $this->conversation->messages()->orderByDesc('id')->first();
+
+        if ($lastMessage === null || $lastMessage->role !== 'user') {
+            return;
+        }
+
+        if ($usage->hasReachedDailyLimit($user)) {
+            $this->error = $usage->dailyLimitMessage();
+
+            return;
+        }
+
+        try {
+            $reply = $claude->chat($history->build($this->conversation, self::HISTORY_LIMIT), $user);
+        } catch (AiServiceException $exception) {
+            $this->error = $exception->getMessage();
+            $this->canRetry = true;
+
+            return;
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->error = 'Sorry, your message could not be sent right now. Please try again shortly.';
+            $this->canRetry = true;
+
+            return;
+        }
+
         $this->conversation->messages()->create([
             'role' => 'assistant',
             'content' => $reply,
         ]);
 
-        $this->input = '';
-
-        if (in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
-            $this->conversation->update(['title' => str($text)->limit(40)]);
-        }
+        $usage->recordMessage($user);
 
         $this->dispatch('conversation-updated');
+        $this->dispatch('scroll-bottom');
+    }
+
+    /**
+     * Replace the newest assistant reply with a fresh one.
+     */
+    public function regenerate(ClaudeService $claude, AiUsage $usage, ChatHistory $history): void
+    {
+        $this->ensureOwner();
+        $this->error = null;
+        $this->canRetry = false;
+
+        $lastMessage = $this->conversation->messages()->orderByDesc('id')->first();
+
+        if ($lastMessage === null || $lastMessage->role !== 'assistant') {
+            return;
+        }
+
+        $lastMessage->delete();
+
+        $this->getReply($claude, $usage, $history);
     }
 
     public function setTheme(string $theme): void
@@ -73,9 +196,30 @@ class Chat extends Component
             'theme' => ['required', 'string', Rule::in(array_keys(User::THEMES))],
         ])->validate();
 
-        if (auth()->check()) {
-            auth()->user()->update(['theme' => $validated['theme']]);
+        $user = auth()->user();
+
+        if ($user !== null) {
+            $user->update(['theme' => $validated['theme']]);
         }
+    }
+
+    private function ensureOwner(?Conversation $conversation = null): ?User
+    {
+        $user = auth()->user();
+        $conversation ??= $this->conversation;
+
+        if ($user !== null) {
+            abort_unless((int) $conversation->owner_id === (int) $user->id, 403);
+
+            return $user;
+        }
+
+        abort_unless(
+            $conversation->owner_id === null && hash_equals((string) $conversation->session_id, session()->getId()),
+            403
+        );
+
+        return null;
     }
 
     public function render()

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ddyuswaa — Scripted Demo</title>
+    <style>
+        :root {
+            --bg: #fafaf9;
+            --panel: #ffffff;
+            --sidebar: #f5f5f4;
+            --border: #e7e5e4;
+            --text: #1c1917;
+            --muted: #57534e;
+            --bubble: #1c1917;
+            --bubble-text: #ffffff;
+        }
+
+        :root.dark {
+            --bg: #0c0a09;
+            --panel: #1c1917;
+            --sidebar: #1c1917;
+            --border: #292524;
+            --text: #fafaf9;
+            --muted: #a8a29e;
+            --bubble: #f5f5f4;
+            --bubble-text: #1c1917;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        a { color: inherit; }
+
+        .app { display: flex; min-height: 100vh; }
+
+        .sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border);
+            padding: 16px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            padding: 6px 8px;
+        }
+
+        .mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: var(--text);
+            color: var(--bg);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .new-chat {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text);
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .label {
+            font-size: 11px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            padding: 0 8px;
+        }
+
+        .chat-item {
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 14px;
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .chat-item.active { background: var(--border); color: var(--text); font-weight: 500; }
+
+        .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+        .topbar {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .topbar h1 { font-size: 14px; font-weight: 500; margin: 0; }
+
+        .toggle {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .messages {
+            width: 100%;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 32px 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .row { display: flex; }
+        .row.user { justify-content: flex-end; }
+
+        .user-bubble {
+            max-width: 80%;
+            background: var(--bubble);
+            color: var(--bubble-text);
+            padding: 10px 16px;
+            border-radius: 18px 18px 6px 18px;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        .assistant {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            background: var(--text);
+            color: var(--bg);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .assistant p { margin: 0 0 8px; font-size: 15px; line-height: 1.75; }
+        .assistant ul { margin: 0 0 8px; padding-left: 20px; font-size: 15px; line-height: 1.75; }
+
+        .composer {
+            position: sticky;
+            bottom: 0;
+            background: linear-gradient(to top, var(--bg) 70%, transparent);
+            padding: 12px 20px 20px;
+        }
+
+        .composer form {
+            max-width: 720px;
+            margin: 0 auto;
+            display: flex;
+            gap: 10px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 10px 10px 10px 18px;
+        }
+
+        .composer input {
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: var(--text);
+            font-size: 15px;
+            outline: none;
+        }
+
+        .send {
+            width: 40px;
+            height: 40px;
+            border-radius: 999px;
+            border: 0;
+            background: var(--bubble);
+            color: var(--bubble-text);
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .note {
+            max-width: 720px;
+            margin: 8px auto 0;
+            text-align: center;
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        :focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+
+        @media (max-width: 720px) {
+            .sidebar { display: none; }
+            .topbar { padding: 0 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <div class="brand"><span class="mark">J</span> Ddyuswaa</div>
+            <button class="new-chat" type="button" onclick="location.reload()">+ New chat</button>
+            <div class="label">Recent</div>
+            <div class="chat-item active">Trip to Seoul</div>
+            <div class="chat-item">Cover letter draft</div>
+            <div class="chat-item">Explain Laravel queues</div>
+        </aside>
+
+        <div class="main">
+            <header class="topbar">
+                <h1>Trip to Seoul</h1>
+                <button class="toggle" type="button" id="theme-toggle" aria-label="Switch theme">Dark theme</button>
+            </header>
+
+            <div class="messages" id="messages" aria-live="polite">
+                <div class="row user">
+                    <div class="user-bubble">Give me a simple 3-day plan for Seoul.</div>
+                </div>
+                <div class="assistant">
+                    <span class="avatar" aria-hidden="true">J</span>
+                    <div>
+                        <p>Here is a relaxed 3-day plan:</p>
+                        <ul>
+                            <li><strong>Day 1:</strong> Myeongdong, Namsan Tower at sunset.</li>
+                            <li><strong>Day 2:</strong> Gyeongbokgung Palace, Bukchon Hanok Village.</li>
+                            <li><strong>Day 3:</strong> Hongdae cafes, Hangang Park picnic.</li>
+                        </ul>
+                        <p>Tip: buy a T-money card at the airport for buses and the subway.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="composer">
+                <form id="demo-form">
+                    <input id="demo-input" type="text" placeholder="Message Ddyuswaa..." aria-label="Message Ddyuswaa" autocomplete="off">
+                    <button class="send" type="submit" aria-label="Send message">↑</button>
+                </form>
+                <p class="note">Scripted demo for GitHub Pages. No API calls, no keys. AI can make mistakes.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const root = document.documentElement;
+        const toggle = document.getElementById('theme-toggle');
+
+        const applyTheme = (dark) => {
+            root.classList.toggle('dark', dark);
+            toggle.textContent = dark ? 'Light theme' : 'Dark theme';
+        };
+
+        let saved = null;
+        try { saved = localStorage.getItem('juswaa-demo-theme'); } catch (e) {}
+        applyTheme(saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        toggle.addEventListener('click', () => {
+            const dark = !root.classList.contains('dark');
+            applyTheme(dark);
+            try { localStorage.setItem('juswaa-demo-theme', dark ? 'dark' : 'light'); } catch (e) {}
+        });
+
+        const replies = [
+            'This is a scripted demo reply. In the real app, Ddyuswaa sends your question to the configured AI provider.',
+            'Nice question! The full app keeps your chat history, but this static page only shows fixed sample responses.',
+            'You can rename, delete, and export chats in the real app. This demo page is only for previewing the layout.',
+        ];
+        let replyIndex = 0;
+
+        const form = document.getElementById('demo-form');
+        const input = document.getElementById('demo-input');
+        const messages = document.getElementById('messages');
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const text = input.value.trim();
+            if (!text) return;
+
+            const userRow = document.createElement('div');
+            userRow.className = 'row user';
+            const bubble = document.createElement('div');
+            bubble.className = 'user-bubble';
+            bubble.textContent = text;
+            userRow.appendChild(bubble);
+            messages.appendChild(userRow);
+
+            input.value = '';
+
+            const assistant = document.createElement('div');
+            assistant.className = 'assistant';
+            assistant.innerHTML = '<span class="avatar" aria-hidden="true">J</span><div><p>Thinking…</p></div>';
+            messages.appendChild(assistant);
+            messages.scrollTop = messages.scrollHeight;
+
+            setTimeout(() => {
+                assistant.querySelector('p').textContent = replies[replyIndex % replies.length];
+                replyIndex += 1;
+            }, 700);
+        });
+    </script>
+</body>
+</html>

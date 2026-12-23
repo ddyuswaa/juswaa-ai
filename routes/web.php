@@ -1,47 +1,90 @@
 <?php
 
+use App\Http\Controllers\ChatStreamController;
 use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
-Route::get('/', function () {
-    $conversation = Conversation::create([
-        'user_id' => (string) Str::uuid(),
-        'session_id' => session()->getId(),
+$ownedConversations = static function () {
+    return auth()->check()
+        ? Conversation::where('owner_id', auth()->id())
+        : Conversation::whereNull('owner_id')->where('session_id', request()->session()->getId());
+};
+
+$createConversation = static function (): Conversation {
+    return Conversation::create([
+        'owner_id' => auth()->id(),
+        'session_id' => request()->session()->getId(),
     ]);
+};
+
+Route::get('/', function () use ($createConversation) {
+    $conversation = $createConversation();
 
     return redirect()->route('chats.show', $conversation);
 });
 
-Route::view('dashboard', 'dashboard')
-    ->middleware(['auth', 'verified'])
-    ->name('dashboard');
+Route::get('/chats', function () use ($ownedConversations) {
+    return view('chats.index', ['conversations' => $ownedConversations()->latest()->get()]);
+})->name('chats.index');
 
-Route::view('profile', 'profile')
-    ->middleware(['auth'])
-    ->name('profile');
-
-Route::view('settings/custom-instructions', 'settings.custom-instructions')
-    ->middleware(['auth'])
-    ->name('settings.custom-instructions');
-
-Route::get('/chats', fn() => view('chats.index', [
-    'conversations' => Conversation::where('session_id', session()->getId())->latest()->get(),
-]))->name('chats.index');
-
-Route::post('/chats', function () {
-    $conversation = Conversation::create([
-        'user_id' => (string) Str::uuid(),
-        'session_id' => session()->getId(),
-    ]);
-
-    return redirect()->route('chats.show', $conversation);
+Route::post('/chats', function () use ($createConversation) {
+    return redirect()->route('chats.show', $createConversation());
 })->name('chats.store');
 
-Route::get('/chats/{conversation}', function (Conversation $conversation) {
-    abort_unless($conversation->session_id === session()->getId(), 404);
+Route::get('/chats/{conversation}', function (Conversation $conversation) use ($ownedConversations) {
+    abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
 
     return view('chats.show', ['conversation' => $conversation]);
 })->name('chats.show');
 
-require __DIR__ . '/auth.php';
+Route::post('/chats/{conversation}/stream', ChatStreamController::class)->name('chats.stream');
+
+Route::get('/chats/{conversation}/export', function (Conversation $conversation) use ($ownedConversations) {
+    abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
+
+    $lines = ['# '.$conversation->title, ''];
+
+    foreach ($conversation->messages()->orderBy('id')->get() as $message) {
+        $speaker = $message->role === 'user' ? 'You' : 'Ddyuswaa';
+        $lines[] = '**'.$speaker.':** '.$message->content;
+        $lines[] = '';
+    }
+
+    $filename = (Str::slug($conversation->title) ?: 'chat').'.md';
+
+    return response(implode("\n", $lines), 200, [
+        'Content-Type' => 'text/markdown; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+    ]);
+})->name('chats.export');
+
+Route::get('/chats/{conversation}/messages/{message}/image', function (Conversation $conversation, Message $message) use ($ownedConversations) {
+    abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
+    abort_unless($message->conversation_id === $conversation->id && $message->image_path !== null, 404);
+
+    return Storage::disk('local')->response($message->image_path);
+})->name('chats.messages.image');
+
+Route::middleware(['auth'])->group(function (): void {
+    Route::view('dashboard', 'dashboard')->middleware('verified')->name('dashboard');
+    Route::view('profile', 'profile')->name('profile');
+    Route::view('settings/custom-instructions', 'settings.custom-instructions')->name('settings.custom-instructions');
+
+    Route::post('/theme', function (Request $request) {
+        $validated = $request->validate([
+            'theme' => ['required', 'string', Rule::in(array_keys(User::THEMES))],
+        ]);
+
+        $request->user()->update(['theme' => $validated['theme']]);
+
+        return response()->noContent();
+    })->name('theme.update');
+});
+
+require __DIR__.'/auth.php';

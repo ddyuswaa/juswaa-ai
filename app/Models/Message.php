@@ -10,6 +10,7 @@ class Message extends Model
         'conversation_id',
         'role',
         'content',
+        'image_path',
     ];
 
     protected $touches = ['conversation']; // updates the chat's updated_at

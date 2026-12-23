@@ -2,6 +2,12 @@
     x-data="{
         selectedTheme: @entangle('theme'),
         themes: @js(array_keys($themes)),
+        init() {
+            const activeTheme = window.getActiveTheme?.();
+            if (activeTheme && this.themes.includes(activeTheme)) {
+                this.selectedTheme = activeTheme;
+            }
+        },
         chooseTheme(key) {
             if (! this.themes.includes(key)) {
                 return;
@@ -25,43 +31,52 @@
     x-on:instructions-saved.window="if (window.applyTheme && $event.detail?.theme) { window.applyTheme($event.detail.theme, true); }"
     x-on:theme-changed.window="if ($event.detail?.theme && themes.includes($event.detail.theme)) { selectedTheme = $event.detail.theme; }"
 >
-    <form wire:submit="save" class="space-y-6">
-        <div>
-            <x-input-label for="tone" value="Tone" />
-            <select wire:model="tone" id="tone" class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100">
-                @foreach ($tones as $option)
-                    <option value="{{ $option }}">{{ ucfirst($option) }}</option>
-                @endforeach
-            </select>
-            <x-input-error class="mt-2" :messages="$errors->get('tone')" />
-        </div>
+    <form wire:submit="save" class="space-y-10">
+        <section id="ai-replies" class="scroll-mt-8 space-y-6">
+            <header>
+                <h2 class="text-base font-semibold text-stone-900 dark:text-stone-100">AI replies</h2>
+                <p class="mt-1 text-sm leading-6 text-stone-500 dark:text-stone-400">Choose how Ddyuswaa answers you. Changes apply to your next reply.</p>
+            </header>
 
-        <div>
-            <x-input-label for="language" value="Reply language" />
-            <select wire:model="language" id="language" class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100">
-                @foreach ($languages as $option)
-                    <option value="{{ $option }}">{{ $option }}</option>
-                @endforeach
-            </select>
-            <x-input-error class="mt-2" :messages="$errors->get('language')" />
-        </div>
+            <div>
+                <x-input-label for="tone" value="Tone" />
+                <select wire:model="tone" id="tone" class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100">
+                    @foreach ($tones as $option)
+                        <option value="{{ $option }}">{{ ucfirst($option) }}</option>
+                    @endforeach
+                </select>
+                <x-input-error class="mt-2" :messages="$errors->get('tone')" />
+            </div>
 
-        <div>
-            <x-input-label for="rules" value="Custom instructions" />
-            <textarea wire:model="rules" id="rules" rows="5" maxlength="1000" placeholder="Use plain language. Give examples when they help. Ask one question at a time." class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500"></textarea>
-            <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Add preferences that apply to your AI replies. Up to 1,000 characters.</p>
-            <x-input-error class="mt-2" :messages="$errors->get('rules')" />
-        </div>
+            <div>
+                <x-input-label for="language" value="Reply language" />
+                <select wire:model="language" id="language" class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100">
+                    @foreach ($languages as $option)
+                        <option value="{{ $option }}">{{ $option }}</option>
+                    @endforeach
+                </select>
+                <x-input-error class="mt-2" :messages="$errors->get('language')" />
+            </div>
 
-        <div class="border-t border-stone-200 pt-6 dark:border-stone-800">
-            <h3 class="text-sm font-medium text-stone-800 dark:text-stone-100">Appearance</h3>
-            <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Choose a color theme. Saved themes sync across your sessions.</p>
+            <div>
+                <x-input-label for="rules" value="Custom instructions" />
+                <textarea wire:model="rules" id="rules" rows="5" maxlength="1000" placeholder="Use plain language. Give examples when they help. Ask one question at a time." class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:placeholder:text-stone-500"></textarea>
+                <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Add preferences that apply to your AI replies. Up to 1,000 characters.</p>
+                <x-input-error class="mt-2" :messages="$errors->get('rules')" />
+            </div>
+        </section>
+
+        <section id="appearance" class="scroll-mt-8 space-y-5 border-t border-stone-200 pt-8 dark:border-stone-800">
+            <header>
+                <h2 class="text-base font-semibold text-stone-900 dark:text-stone-100">Appearance</h2>
+                <p class="mt-1 text-sm leading-6 text-stone-500 dark:text-stone-400">Choose a color theme. Saved themes sync across your sessions.</p>
+            </header>
 
             <div
                 x-ref="themeGroup"
                 role="radiogroup"
                 aria-label="Color theme"
-                class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3"
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3"
             >
                 @foreach ($themes as $key => $meta)
                     <button
@@ -102,9 +117,9 @@
                 @endforeach
             </div>
             <x-input-error class="mt-2" :messages="$errors->get('theme')" />
-        </div>
+        </section>
 
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-4 border-t border-stone-200 pt-8 dark:border-stone-800">
             <x-primary-button>{{ __('Save settings') }}</x-primary-button>
             <x-action-message on="instructions-saved">{{ __('Settings saved.') }}</x-action-message>
         </div>

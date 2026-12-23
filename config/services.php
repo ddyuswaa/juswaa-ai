@@ -19,6 +19,12 @@ return [
         'key' => env('AI_API_KEY'),
         'model' => env('AI_MODEL'),
         'daily_limit' => (int) env('AI_DAILY_LIMIT', 20),
+        'per_minute_limit' => (int) env('AI_PER_MINUTE_LIMIT', 10),
+    ],
+
+    'registration' => [
+        // Registration is invite-only. Leave empty to close registration.
+        'invite_code' => env('REGISTRATION_INVITE_CODE'),
     ],
 
     'postmark' => [

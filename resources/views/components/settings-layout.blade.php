@@ -42,11 +42,21 @@
                 </h1>
 
                 <nav class="mt-4 space-y-1" aria-label="Settings sections">
-                    <a href="#ai-replies"
-                        class="block rounded-lg px-2 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100">AI
-                        replies</a>
-                    <a href="#appearance"
-                        class="block rounded-lg px-2 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100">Appearance</a>
+                    @if (request()->routeIs('settings.custom-instructions'))
+                        <a href="#ai-replies"
+                            class="block rounded-lg px-2 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100">AI
+                            replies</a>
+                        <a href="#appearance"
+                            class="block rounded-lg px-2 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100">Appearance</a>
+                    @else
+                        <a href="{{ route('settings.custom-instructions') }}" wire:navigate
+                            class="block rounded-lg px-2 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100">AI
+                            replies</a>
+                        <a href="{{ route('settings.custom-instructions') }}#appearance" wire:navigate
+                            class="block rounded-lg px-2 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100">Appearance</a>
+                    @endif
+                    <a href="{{ route('settings.memory') }}" wire:navigate
+                        class="block rounded-lg px-2 py-1.5 text-sm font-medium transition {{ request()->routeIs('settings.memory') ? 'bg-stone-200/80 text-stone-900 dark:bg-stone-800 dark:text-stone-100' : 'text-stone-700 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100' }}">Memory</a>
                 </nav>
 
                 @auth

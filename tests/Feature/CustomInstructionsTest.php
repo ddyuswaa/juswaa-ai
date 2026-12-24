@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\ChatSidebar;
 use App\Livewire\Settings\CustomInstructions;
 use App\Models\User;
 use App\Services\ClaudeService;
@@ -266,6 +267,116 @@ class CustomInstructionsTest extends TestCase
                 && ! str_contains($systemPrompt, 'rude')
                 && ! str_contains($systemPrompt, '<user_instructions>');
         });
+    }
+
+    public function test_system_prompt_holds_the_default_prompt_and_todays_date(): void
+    {
+        config([
+            'services.ai.url' => 'https://ai.example.test',
+            'services.ai.key' => 'test-key',
+            'services.ai.model' => 'test-model',
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'ai.example.test/*' => Http::response(['choices' => [['message' => ['content' => 'Hello.']]]]),
+        ]);
+
+        $this->travelTo(now()->setDate(2026, 12, 23)->setTime(9, 0));
+
+        app(ClaudeService::class)->chat([['role' => 'user', 'content' => 'What date is today?']]);
+
+        Http::assertSent(function ($request): bool {
+            $systemPrompt = $request->data()['messages'][0]['content'];
+
+            return str_contains($systemPrompt, 'You are Ddyuswaa, a helpful assistant. Answer clearly in simple English.')
+                && str_contains($systemPrompt, 'Today is Wednesday, 23 December 2026.');
+        });
+    }
+
+    public function test_reset_to_default_clears_the_saved_instructions(): void
+    {
+        $user = User::factory()->create([
+            'ai_tone' => 'professional',
+            'ai_language' => 'Korean',
+            'ai_rules' => 'Use bullet points.',
+        ]);
+        $this->actingAs($user);
+
+        Livewire::test(CustomInstructions::class)
+            ->call('resetToDefault')
+            ->assertSet('tone', 'friendly')
+            ->assertSet('language', 'English')
+            ->assertSet('rules', '')
+            ->assertHasNoErrors();
+
+        $fresh = $user->fresh();
+        $this->assertSame('friendly', $fresh->ai_tone);
+        $this->assertSame('English', $fresh->ai_language);
+        $this->assertNull($fresh->ai_rules);
+    }
+
+    public function test_settings_modal_saves_and_resets_custom_instructions(): void
+    {
+        $user = User::factory()->create(['ai_rules' => 'Old rule.']);
+        $this->actingAs($user);
+
+        Livewire::test(ChatSidebar::class)
+            ->assertSet('showSettings', false)
+            ->call('openSettings')
+            ->assertSet('showSettings', true)
+            ->assertSet('instructions', 'Old rule.')
+            ->assertSee('Custom instructions')
+            ->assertSee('Reset to default')
+            ->set('instructions', 'Answer in simple English.')
+            ->call('saveInstructions')
+            ->assertHasNoErrors()
+            ->assertSee('Saved. Your next reply uses these instructions.');
+
+        $this->assertSame('Answer in simple English.', $user->fresh()->ai_rules);
+
+        Livewire::test(ChatSidebar::class)
+            ->call('openSettings')
+            ->call('resetInstructions')
+            ->assertSet('instructions', '')
+            ->assertSee('Reset to default.');
+
+        $this->assertNull($user->fresh()->ai_rules);
+    }
+
+    public function test_guest_sees_the_settings_modal_sign_in_note(): void
+    {
+        Livewire::test(ChatSidebar::class)
+            ->assertSee('Settings')
+            ->call('openSettings')
+            ->assertSet('showSettings', true)
+            ->assertSee('Custom instructions are saved to your account. Sign in to add them.')
+            ->assertDontSee('Reset to default');
+
+        Livewire::test(ChatSidebar::class)
+            ->call('openSettings')
+            ->set('instructions', 'Answer in simple English.')
+            ->call('saveInstructions')
+            ->assertForbidden();
+
+        Livewire::test(ChatSidebar::class)
+            ->call('openSettings')
+            ->call('resetInstructions')
+            ->assertForbidden();
+    }
+
+    public function test_settings_modal_rejects_instructions_over_1000_characters(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Livewire::test(ChatSidebar::class)
+            ->call('openSettings')
+            ->set('instructions', str_repeat('a', 1001))
+            ->call('saveInstructions')
+            ->assertHasErrors(['instructions' => 'max']);
+
+        $this->assertNull($user->fresh()->ai_rules);
     }
 
     public function test_custom_instructions_cannot_break_out_of_their_system_prompt_block(): void

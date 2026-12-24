@@ -162,7 +162,15 @@
                     <div
                         class="max-w-[85%] break-words rounded-2xl rounded-br-md bg-stone-900 px-4 py-2.5 text-[15px] leading-6 text-white sm:max-w-[80%] dark:bg-stone-100 dark:text-stone-900">
                         @if ($message->image_path)
-                            <img src="{{ route('chats.messages.image', [$conversation, $message]) }}" alt="Image attached to message" class="mb-2 max-h-80 max-w-full rounded-xl object-contain">
+                            @if ($message->isPdfAttachment())
+                                <a href="{{ route('chats.messages.image', [$conversation, $message]) }}" target="_blank" rel="noopener"
+                                    class="mb-2 flex max-w-full items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white transition hover:bg-white/20 dark:border-stone-900/15 dark:bg-stone-900/5 dark:text-stone-900 dark:hover:bg-stone-900/10">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 text-[10px] font-semibold tracking-wide dark:bg-stone-900/10">PDF</span>
+                                    <span class="truncate">{{ $message->attachment_name ?? 'Document.pdf' }}</span>
+                                </a>
+                            @else
+                                <img src="{{ route('chats.messages.image', [$conversation, $message]) }}" alt="Image attached to message" class="mb-2 max-h-80 max-w-full rounded-xl object-contain">
+                            @endif
                         @endif
                         {!! nl2br(e($message->content)) !!}
                     </div>
@@ -238,22 +246,27 @@
                     Try again
                 </button>
             </div>
+            @if ($memoryNotice)
+                <p role="status" class="mb-3 rounded-xl bg-stone-100 px-4 py-2.5 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-200">{{ $memoryNotice }}</p>
+            @endif
             @error('input')
                 <p role="alert"
                     class="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                     {{ $message }}
                 </p>
             @enderror
-            @error('image')
+            @error('attachment')
                 <p role="alert" class="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{{ $message }}</p>
             @enderror
-            @if ($image)
+            @if ($attachment)
                 <div class="mb-3 flex items-center gap-3 rounded-xl border border-stone-200 p-2 dark:border-stone-700">
-                    @if ($image->isPreviewable())
-                        <img src="{{ $image->temporaryUrl() }}" alt="Selected image preview" class="h-16 w-16 rounded-lg object-cover">
+                    @if ($attachment->isPreviewable())
+                        <img src="{{ $attachment->temporaryUrl() }}" alt="Selected image preview" class="h-16 w-16 rounded-lg object-cover">
+                    @else
+                        <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-xs font-semibold tracking-wide text-stone-600 dark:bg-stone-800 dark:text-stone-300">PDF</span>
                     @endif
-                    <span class="min-w-0 flex-1 truncate text-sm text-stone-600 dark:text-stone-300">{{ $image->getClientOriginalName() }}</span>
-                    <button type="button" wire:click="$set('image', null)" class="rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800">Remove</button>
+                    <span class="min-w-0 flex-1 truncate text-sm text-stone-600 dark:text-stone-300">{{ $attachment->getClientOriginalName() }}</span>
+                    <button type="button" wire:click="$set('attachment', null)" class="rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800">Remove</button>
                 </div>
             @endif
             <form wire:submit="send"
@@ -268,8 +281,8 @@
                             if ($el.value.trim() !== '') $el.form.requestSubmit();
                         }" x-on:scroll-bottom.window="$el.style.height = 'auto'"
                     class="max-h-40 min-h-11 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-[15px] leading-6 text-stone-900 placeholder:text-stone-500 focus:ring-0 dark:text-stone-100 dark:placeholder:text-stone-400"></textarea>
-                <label class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 focus-within:ring-2 focus-within:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800" aria-label="Attach an image" title="Attach an image">
-                    <input type="file" wire:model="image" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only">
+                <label class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 focus-within:ring-2 focus-within:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800" aria-label="Attach an image or PDF" title="Attach an image or PDF">
+                    <input type="file" wire:model="attachment" accept="image/jpeg,image/png,image/webp,application/pdf" class="sr-only">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="m21 15-5-5L5 21"/></svg>
                 </label>
                 <button type="submit" wire:loading.attr="disabled" wire:target="send,getReply,regenerate"

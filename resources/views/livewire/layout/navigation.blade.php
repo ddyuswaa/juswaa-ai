@@ -34,7 +34,10 @@ new class extends Component
                     <x-nav-link :href="route('chats.index')" :active="request()->routeIs('chats.*')" wire:navigate>
                         {{ __('Chats') }}
                     </x-nav-link>
-                    <x-nav-link :href="route('settings.custom-instructions')" :active="request()->routeIs('settings.*')" wire:navigate>
+                    <x-nav-link :href="route('settings.memory')" :active="request()->routeIs('settings.memory')" wire:navigate>
+                        {{ __('Memory') }}
+                    </x-nav-link>
+                    <x-nav-link :href="route('settings.custom-instructions')" :active="request()->routeIs('settings.custom-instructions')" wire:navigate>
                         {{ __('Settings') }}
                     </x-nav-link>
                 </div>
@@ -94,7 +97,10 @@ new class extends Component
             <x-responsive-nav-link :href="route('chats.index')" :active="request()->routeIs('chats.*')" wire:navigate>
                 {{ __('Chats') }}
             </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('settings.custom-instructions')" :active="request()->routeIs('settings.*')" wire:navigate>
+            <x-responsive-nav-link :href="route('settings.memory')" :active="request()->routeIs('settings.memory')" wire:navigate>
+                {{ __('Memory') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('settings.custom-instructions')" :active="request()->routeIs('settings.custom-instructions')" wire:navigate>
                 {{ __('Settings') }}
             </x-responsive-nav-link>
         </div>

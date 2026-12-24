@@ -50,6 +50,18 @@ class CustomInstructions extends Component
         $this->dispatch('instructions-saved', theme: $validated['theme']);
     }
 
+    /**
+     * Put every AI setting back to its default value and save it.
+     */
+    public function resetToDefault(): void
+    {
+        $this->tone = 'friendly';
+        $this->language = 'English';
+        $this->rules = '';
+
+        $this->save();
+    }
+
     public function render(): View
     {
         return view('livewire.settings.custom-instructions', [

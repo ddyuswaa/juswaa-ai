@@ -119,8 +119,12 @@
             <x-input-error class="mt-2" :messages="$errors->get('theme')" />
         </section>
 
-        <div class="flex items-center gap-4 border-t border-stone-200 pt-8 dark:border-stone-800">
+        <div class="flex flex-wrap items-center gap-4 border-t border-stone-200 pt-8 dark:border-stone-800">
             <x-primary-button>{{ __('Save settings') }}</x-primary-button>
+            <button type="button" wire:click="resetToDefault"
+                class="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800">
+                {{ __('Reset to default') }}
+            </button>
             <x-action-message on="instructions-saved">{{ __('Settings saved.') }}</x-action-message>
         </div>
     </form>

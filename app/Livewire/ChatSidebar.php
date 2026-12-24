@@ -28,6 +28,65 @@ class ChatSidebar extends Component
     // Which list the sidebar shows: 'all' for every chat, 'saved' for saved chats only.
     public string $filter = 'all';
 
+    // Settings modal state and its custom instructions field.
+    public bool $showSettings = false;
+
+    public string $instructions = '';
+
+    public ?string $settingsMessage = null;
+
+    /**
+     * Open the settings modal with the saved custom instructions.
+     */
+    public function openSettings(): void
+    {
+        $this->instructions = (string) auth()->user()?->ai_rules;
+        $this->settingsMessage = null;
+        $this->resetValidation();
+        $this->showSettings = true;
+    }
+
+    public function closeSettings(): void
+    {
+        $this->showSettings = false;
+        $this->settingsMessage = null;
+        $this->resetValidation();
+    }
+
+    /**
+     * Save the custom instructions for the signed-in user.
+     */
+    public function saveInstructions(): void
+    {
+        $user = auth()->user();
+        abort_unless($user !== null, 403);
+
+        $validated = $this->validate([
+            'instructions' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $user->update([
+            'ai_rules' => filled($validated['instructions']) ? trim($validated['instructions']) : null,
+        ]);
+
+        $this->settingsMessage = 'Saved. Your next reply uses these instructions.';
+    }
+
+    /**
+     * Clear the custom instructions and save, so the default prompt applies again.
+     */
+    public function resetInstructions(): void
+    {
+        $user = auth()->user();
+        abort_unless($user !== null, 403);
+
+        $this->instructions = '';
+        $user->update(['ai_rules' => null]);
+
+        $this->resetValidation();
+        $this->settingsMessage = 'Reset to default.';
+    }
+
     /**
      * Load a conversation's title into the rename form.
      */

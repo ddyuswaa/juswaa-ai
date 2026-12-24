@@ -109,10 +109,77 @@
                     </span>
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
                 </a>
-                <a href="{{ route('settings.custom-instructions') }}" wire:navigate class="block rounded-xl px-3 py-2 text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</a>
             @else
                 <p class="px-3 py-2 text-xs text-stone-500 dark:text-stone-400">Chats are saved in this browser session.</p>
             @endauth
+            @auth
+                <a href="{{ route('settings.memory') }}" wire:navigate class="block rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Memory</a>
+            @endauth
+            <button type="button" wire:click="openSettings" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</button>
         </div>
     </div>
+
+    @if ($showSettings)
+        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+            role="dialog" aria-modal="true" aria-labelledby="settings-title"
+            wire:keydown.escape.window="closeSettings">
+            <div class="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h2 id="settings-title" class="text-base font-semibold text-stone-900 dark:text-stone-100">Custom instructions</h2>
+                        <p class="mt-1 text-sm leading-6 text-stone-500 dark:text-stone-400">Tell Ddyuswaa how to answer you. For example: “Answer in simple English.” Changes apply to your next reply.</p>
+                    </div>
+                    <button type="button" wire:click="closeSettings"
+                        class="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
+                        aria-label="Close settings">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+                    </button>
+                </div>
+
+                @guest
+                    <p class="mt-4 rounded-xl bg-stone-100 px-4 py-3 text-sm leading-6 text-stone-700 dark:bg-stone-800 dark:text-stone-200">
+                        Custom instructions are saved to your account. Sign in to add them.
+                    </p>
+                    <div class="mt-5 flex flex-wrap gap-3">
+                        <a href="{{ route('login') }}" wire:navigate
+                            class="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white">
+                            Sign in
+                        </a>
+                        <a href="{{ route('register') }}" wire:navigate
+                            class="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800">
+                            Create an account
+                        </a>
+                    </div>
+                @endguest
+
+                @auth
+                <div class="mt-4">
+                    <label for="custom-instructions" class="block text-sm font-medium text-stone-800 dark:text-stone-200">Your instructions</label>
+                    <textarea id="custom-instructions" wire:model="instructions" rows="6" maxlength="1000"
+                        placeholder="Answer in simple English."
+                        class="mt-1 block w-full rounded-lg border-stone-300 bg-white text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-stone-500 focus:ring-stone-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500"></textarea>
+                    <div class="mt-1 flex items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
+                        <span>Up to 1,000 characters.</span>
+                        <span class="tabular-nums">{{ mb_strlen($instructions) }}/1000</span>
+                    </div>
+                    @error('instructions') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="mt-5 flex flex-wrap items-center gap-3">
+                    <button type="button" wire:click="saveInstructions"
+                        class="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white">
+                        Save
+                    </button>
+                    <button type="button" wire:click="resetInstructions"
+                        class="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800">
+                        Reset to default
+                    </button>
+                    @if ($settingsMessage)
+                        <span role="status" class="text-xs text-stone-600 dark:text-stone-300">{{ $settingsMessage }}</span>
+                    @endif
+                </div>
+                @endauth
+            </div>
+        </div>
+    @endif
 </aside>

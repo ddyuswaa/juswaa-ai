@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Chat;
 use App\Models\Conversation;
 use App\Models\User;
+use App\Services\ClaudeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -23,28 +24,106 @@ class ChatImageUploadTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('image', UploadedFile::fake()->image('chart.png'))
+            ->set('attachment', UploadedFile::fake()->image('chart.png'))
             ->call('send')
             ->assertHasNoErrors()
             ->assertSee('Image attached to message');
 
         $message = $conversation->messages()->firstOrFail();
         $this->assertSame('What is in this image?', $message->content);
+        $this->assertSame('chart.png', $message->attachment_name);
+        $this->assertNull($message->attachment_text);
         Storage::disk('local')->assertExists($message->image_path);
+        $this->assertStringStartsWith('chat-images/'.$conversation->id.'/', $message->image_path);
         $this->get(route('chats.messages.image', [$conversation, $message]))->assertOk();
     }
 
-    public function test_chat_rejects_non_image_uploads(): void
+    public function test_image_is_sent_to_the_ai_with_the_users_question(): void
     {
+        Storage::fake('local');
         $user = User::factory()->create();
         $this->actingAs($user);
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('image', UploadedFile::fake()->create('notes.txt', 10, 'text/plain'))
+            ->set('attachment', UploadedFile::fake()->image('photo.jpg'))
+            ->set('input', 'What is in this image?')
             ->call('send')
-            ->assertHasErrors('image');
+            ->assertHasNoErrors();
+
+        $message = $conversation->messages()->firstOrFail();
+        $storedBytes = Storage::disk('local')->get($message->image_path);
+
+        $captured = null;
+        $this->mock(ClaudeService::class)
+            ->shouldReceive('chat')
+            ->once()
+            ->withArgs(function (array $history) use (&$captured): bool {
+                $captured = $history;
+
+                return true;
+            })
+            ->andReturn('A test image.');
+
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->call('getReply')
+            ->assertSet('error', null);
+
+        $this->assertNotNull($captured);
+
+        $last = end($captured);
+        $content = $last['content'];
+
+        $this->assertIsArray($content);
+        $this->assertSame('What is in this image?', $content[0]['text']);
+        $this->assertSame('image_url', $content[1]['type']);
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $content[1]['image_url']['url']);
+        $this->assertSame(
+            $storedBytes,
+            base64_decode(substr($content[1]['image_url']['url'], strlen('data:image/jpeg;base64,')))
+        );
+    }
+
+    public function test_chat_rejects_a_fake_image_renamed_to_jpg(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $conversation = Conversation::create(['owner_id' => $user->id]);
+
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->set('attachment', UploadedFile::fake()
+                ->createWithContent('fake.jpg', 'this is not an image')
+                ->mimeType('text/plain'))
+            ->call('send')
+            ->assertHasErrors('attachment');
 
         $this->assertDatabaseCount('messages', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_chat_rejects_disallowed_and_oversized_attachments(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $conversation = Conversation::create(['owner_id' => $user->id]);
+
+        $invalidFiles = [
+            'text file' => UploadedFile::fake()->createWithContent('notes.txt', 'plain text'),
+            'gif image' => UploadedFile::fake()->image('animation.gif'),
+            'large image' => UploadedFile::fake()->image('large.jpg')->size(6000),
+        ];
+
+        foreach ($invalidFiles as $file) {
+            Livewire::test(Chat::class, ['conversation' => $conversation])
+                ->set('input', 'Look at this')
+                ->set('attachment', $file)
+                ->call('send')
+                ->assertHasErrors('attachment');
+        }
+
+        $this->assertDatabaseCount('messages', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 }

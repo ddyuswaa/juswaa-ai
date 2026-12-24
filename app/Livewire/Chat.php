@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\AiUsage;
 use App\Services\ChatHistory;
 use App\Services\ClaudeService;
+use App\Services\MemoryManager;
+use App\Services\PdfTextExtractor;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -24,9 +26,11 @@ class Chat extends Component
 
     public string $input = '';
 
-    public $image = null;
+    public $attachment = null;
 
     public ?string $error = null;
+
+    public ?string $memoryNotice = null;
 
     public bool $canRetry = false;
 
@@ -49,7 +53,7 @@ class Chat extends Component
         $messages = $errors['errors'] ?? null;
 
         if (! is_array($messages)) {
-            $this->addError($name, 'The image could not be uploaded. Try a smaller image and check the server upload size limit.');
+            $this->addError($name, 'The file could not be uploaded. Try a smaller file (5 MB max) and check the server upload size limit.');
 
             return;
         }
@@ -67,20 +71,27 @@ class Chat extends Component
      * Save the question right away. The view then calls getReply() in a
      * second request so the question appears before the AI answers.
      */
-    public function send(AiUsage $usage): void
+    public function send(AiUsage $usage, PdfTextExtractor $pdfTextExtractor, MemoryManager $memoryManager): void
     {
         $user = $this->ensureOwner();
         $this->error = null;
+        $this->memoryNotice = null;
         $this->canRetry = false;
 
         $this->validate([
             'input' => ['nullable', 'string', 'max:5000'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+            'attachment' => ['nullable', 'file', 'max:5120', 'extensions:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf'],
+        ], [
+            'attachment.max' => 'The file is too large. The limit is 5 MB.',
+            'attachment.extensions' => 'Only JPG, PNG, WEBP, and PDF files are allowed.',
+            'attachment.mimetypes' => 'This file is not a real JPG, PNG, WEBP, or PDF. Choose a real file.',
+            'attachment.uploaded' => 'The file could not be uploaded. Try a smaller file.',
         ]);
 
         $text = trim($this->input);
+        $attachment = $this->attachment;
 
-        if ($text === '' && $this->image === null) {
+        if ($text === '' && $attachment === null) {
             $this->addError('input', 'Please type a message first.');
 
             return;
@@ -90,6 +101,26 @@ class Chat extends Component
             $this->error = $usage->dailyLimitMessage();
 
             return;
+        }
+
+        $isPdf = $attachment !== null && $attachment->getMimeType() === 'application/pdf';
+        $attachmentText = null;
+
+        if ($isPdf) {
+            try {
+                $attachmentText = $pdfTextExtractor->extract((string) $attachment->getRealPath());
+            } catch (\Throwable $exception) {
+                report($exception);
+                $this->addError('attachment', 'This PDF could not be read. Try another PDF file.');
+
+                return;
+            }
+
+            if ($attachmentText === '') {
+                $this->addError('attachment', 'No readable text was found in this PDF. Scanned PDFs are not supported yet. Try a text-based PDF or upload a screenshot as an image.');
+
+                return;
+            }
         }
 
         $minuteKey = 'chat-minute:'.($user?->id ?? hash('sha256', session()->getId()));
@@ -104,16 +135,34 @@ class Chat extends Component
 
         RateLimiter::hit($minuteKey, 60);
 
-        $imagePath = $this->image?->store('chat-images/'.$this->conversation->id, 'local');
+        $attachmentPath = $attachment?->store('chat-images/'.$this->conversation->id, 'local');
+        $attachmentName = $attachment !== null
+            ? mb_substr(basename($attachment->getClientOriginalName()), 0, 255)
+            : null;
+
+        $defaultContent = $isPdf ? 'What is in this document?' : 'What is in this image?';
+
+        $previousMessage = $this->conversation->messages()->orderByDesc('id')->first();
+        $lastAssistant = $previousMessage?->role === 'assistant' ? $previousMessage : null;
 
         $this->conversation->messages()->create([
             'role' => 'user',
-            'content' => $text !== '' ? $text : 'What is in this image?',
-            'image_path' => $imagePath,
+            'content' => $text !== '' ? $text : $defaultContent,
+            'image_path' => $attachmentPath,
+            'attachment_name' => $attachmentName,
+            'attachment_text' => $attachmentText,
         ]);
 
+        if ($user !== null && $text !== '') {
+            $this->memoryNotice = $memoryManager->rememberFromMessage(
+                $user,
+                $text,
+                $lastAssistant?->content ?? ''
+            );
+        }
+
         $this->input = '';
-        $this->image = null;
+        $this->attachment = null;
 
         if ($text !== '' && in_array($this->conversation->title, [Conversation::DEFAULT_TITLE, 'New chat', ''], true)) {
             $this->conversation->update(['title' => str($text)->limit(40)]);

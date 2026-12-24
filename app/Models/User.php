@@ -10,12 +10,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'ai_tone', 'ai_language', 'ai_rules', 'theme'])]
+#[Fillable(['name', 'email', 'password', 'ai_tone', 'ai_language', 'ai_rules', 'memory_enabled', 'theme'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Mirror the database default so new, unsaved models have it.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'memory_enabled' => true,
+    ];
 
     /** Supported AI tone values. */
     public const array AI_TONES = ['friendly', 'professional', 'casual', 'concise'];
@@ -48,6 +57,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'daily_messages_date' => 'date',
+            'memory_enabled' => 'boolean',
         ];
     }
 
@@ -57,5 +67,13 @@ class User extends Authenticatable
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class, 'owner_id');
+    }
+
+    /**
+     * @return HasMany<Memory, $this>
+     */
+    public function memories(): HasMany
+    {
+        return $this->hasMany(Memory::class);
     }
 }

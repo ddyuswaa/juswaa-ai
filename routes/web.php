@@ -75,6 +75,7 @@ Route::middleware(['auth'])->group(function (): void {
     Route::view('dashboard', 'dashboard')->middleware('verified')->name('dashboard');
     Route::view('profile', 'profile')->name('profile');
     Route::view('settings/custom-instructions', 'settings.custom-instructions')->name('settings.custom-instructions');
+    Route::view('settings/memory', 'settings.memory')->name('settings.memory');
 
     Route::post('/theme', function (Request $request) {
         $validated = $request->validate([

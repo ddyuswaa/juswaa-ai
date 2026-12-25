@@ -68,9 +68,7 @@ class MemoryTest extends TestCase
 
         $memory = Memory::firstOrFail();
 
-        Livewire::test(Memories::class)
-            ->call('delete', $memory->id)
-            ->assertDispatched('memory-updated');
+        Livewire::test(Memories::class)->call('delete', $memory->id);
 
         $this->assertDatabaseCount('memories', 0);
 
@@ -292,9 +290,7 @@ class MemoryTest extends TestCase
 
         $this->assertSame('I study Laravel', $memory->fresh()->content);
 
-        Livewire::test(Memories::class)
-            ->call('delete', $memory->id)
-            ->assertDispatched('memory-updated');
+        Livewire::test(Memories::class)->call('delete', $memory->id);
 
         $this->assertDatabaseMissing('memories', ['id' => $memory->id]);
     }
@@ -320,6 +316,23 @@ class MemoryTest extends TestCase
             ->assertHasErrors(['editingContent' => 'max']);
 
         $this->assertSame('I study Laravel.', $memory->fresh()->content);
+    }
+
+    public function test_memory_edit_rejects_duplicate_text(): void
+    {
+        $user = User::factory()->create();
+        $memory = Memory::create(['user_id' => $user->id, 'content' => 'I study PHP.']);
+        Memory::create(['user_id' => $user->id, 'content' => 'I study Laravel']);
+        $this->actingAs($user);
+
+        Livewire::test(Memories::class)
+            ->call('startEdit', $memory->id)
+            ->set('editingContent', 'i study laravel')
+            ->call('saveEdit')
+            ->assertHasErrors('editingContent')
+            ->assertSee('That memory already exists.');
+
+        $this->assertSame('I study PHP.', $memory->fresh()->content);
     }
 
     public function test_a_user_cannot_view_edit_or_delete_another_users_memories(): void

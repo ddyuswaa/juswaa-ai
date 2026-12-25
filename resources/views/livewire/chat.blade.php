@@ -1,4 +1,4 @@
-<section class="flex min-h-screen flex-col"
+<section class="flex h-full min-h-0 flex-col"
     x-data="{
         streaming: false,
         streamText: '',

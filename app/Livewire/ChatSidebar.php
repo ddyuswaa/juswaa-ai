@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -128,7 +129,11 @@ class ChatSidebar extends Component
      */
     public function delete(int|string $id): void
     {
-        $this->findOwnedConversation($id)->delete();
+        $conversation = $this->findOwnedConversation($id);
+        $conversationId = $conversation->id;
+        $conversation->delete();
+
+        Storage::disk('local')->deleteDirectory('chat-images/'.$conversationId);
 
         if ($id == $this->current) {
             $this->redirectRoute('chats.index');

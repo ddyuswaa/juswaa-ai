@@ -9,7 +9,6 @@
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>
                 Ddyuswaa
             </a>
-            <x-theme-toggle />
             <button @click="open = false" class="rounded-lg p-2 text-stone-500 hover:bg-stone-200 md:hidden dark:text-stone-400 dark:hover:bg-stone-800" aria-label="Close sidebar">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M18 6 6 18" /></svg>
             </button>

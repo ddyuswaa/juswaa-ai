@@ -15,6 +15,7 @@ return [
     */
 
     'ai' => [
+        'provider' => env('AI_PROVIDER', 'openai-compatible'),
         'url' => env('AI_BASE_URL'),
         'key' => env('AI_API_KEY'),
         'model' => env('AI_MODEL'),

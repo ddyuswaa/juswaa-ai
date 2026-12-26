@@ -6,7 +6,9 @@ use App\Exceptions\AiServiceException;
 use App\Models\User;
 use Generator;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -68,37 +70,23 @@ PROMPT;
         // short pauses, which stays under 180s.
         set_time_limit(180);
 
-        $url = config('services.ai.url');
-        $model = config('services.ai.model');
-
         // Fail early with a clear log entry if .env is incomplete, instead of
         // a confusing HTTP error later.
-        if (! $url || ! $model) {
+        if (! config('services.ai.url') || ! config('services.ai.model')) {
             Log::error('AI is not configured. Check AI_BASE_URL and AI_MODEL in .env.');
             throw new AiServiceException('The AI service is not set up yet.');
         }
 
+        $definition = $this->requestDefinition($messages, $user, false);
+
         try {
-            // Local models such as Ollama need no key, so fall back to a dummy token.
-            $response = Http::withToken((string) config('services.ai.key') ?: 'none')
-                ->connectTimeout(10)   // give up if the server can't be reached in 10s
-                ->timeout(35)          // give up on one attempt after 35s
+            $response = $this->httpRequest(false)
                 ->retry(
                     [250, 1000],       // wait 250 ms, then 1 s between attempts (up to 3 tries)
                     fn (Throwable $e) => $this->isTemporary($e),  // only retry temporary problems
                     throw: false,      // return the failed response instead of throwing
                 )
-                ->post(rtrim($url, '/').'/chat/completions', [
-                    'model' => $model,
-                    // The system prompt goes first, then the whole conversation,
-                    // because the API remembers nothing between requests.
-                    'messages' => array_merge(
-                        [['role' => 'system', 'content' => $this->systemPrompt($user)]],
-                        $messages
-                    ),
-                    'max_tokens' => self::MAX_TOKENS,
-                    'reasoning_effort' => 'low',  // less "thinking" means faster first words
-                ]);
+                ->post($definition['url'], $definition['payload']);
         } catch (ConnectionException $e) {
             // Every attempt timed out or could not connect (a failed attempt
             // that got an HTTP response is handled below instead).
@@ -116,19 +104,17 @@ PROMPT;
             throw new AiServiceException($this->failureMessage($response->status()));
         }
 
-        $reply = $response->json('choices.0.message.content');
+        $reply = $this->responseText($response);
 
         // The request succeeded, but the model returned nothing usable.
         if (! is_string($reply) || trim($reply) === '') {
-            Log::warning('AI returned an empty reply', [
-                'finish_reason' => $response->json('choices.0.finish_reason'),
-            ]);
+            Log::warning('AI returned an empty reply');
             throw new AiServiceException('The AI returned an empty response. Please try again.');
         }
 
         // "length" means the model stopped because it hit MAX_TOKENS, not because
         // it finished. Tell the user so they can ask it to continue.
-        if ($response->json('choices.0.finish_reason') === 'length') {
+        if (in_array($this->finishReason($response), ['length', 'MAX_TOKENS'], true)) {
             $reply .= "\n\n*(The reply was cut off. Ask me to continue.)*";
         }
 
@@ -151,29 +137,15 @@ PROMPT;
     {
         set_time_limit(180);
 
-        $url = config('services.ai.url');
-        $model = config('services.ai.model');
-
-        if (! $url || ! $model) {
+        if (! config('services.ai.url') || ! config('services.ai.model')) {
             Log::error('AI is not configured. Check AI_BASE_URL and AI_MODEL in .env.');
             throw new AiServiceException('The AI service is not set up yet.');
         }
 
+        $definition = $this->requestDefinition($messages, $user, true);
+
         try {
-            $response = Http::withToken((string) config('services.ai.key') ?: 'none')
-                ->withOptions(['stream' => true])
-                ->connectTimeout(10)   // give up if the server can't be reached in 10s
-                ->timeout(120)         // stop a stalled stream after 120s
-                ->post(rtrim($url, '/').'/chat/completions', [
-                    'model' => $model,
-                    'messages' => array_merge(
-                        [['role' => 'system', 'content' => $this->systemPrompt($user)]],
-                        $messages
-                    ),
-                    'max_tokens' => self::MAX_TOKENS,
-                    'stream' => true,
-                    'reasoning_effort' => 'low',
-                ]);
+            $response = $this->httpRequest(true)->post($definition['url'], $definition['payload']);
         } catch (ConnectionException $e) {
             Log::warning('AI stream timed out or could not connect.', ['error' => $e->getMessage()]);
             throw new AiServiceException('The AI took too long to respond. Please try again.', 0, $e);
@@ -207,13 +179,167 @@ PROMPT;
                     return;
                 }
 
-                $text = json_decode($data, true)['choices'][0]['delta']['content'] ?? '';
+                $decoded = json_decode($data, true);
+                $text = is_array($decoded) ? $this->streamText($decoded) : '';
 
                 if (is_string($text) && $text !== '') {
                     yield $text;
                 }
             }
         }
+    }
+
+    /**
+     * Build the URL and payload for the configured AI provider.
+     *
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array{url: string, payload: array<string, mixed>}
+     */
+    private function requestDefinition(array $messages, ?User $user, bool $stream): array
+    {
+        $baseUrl = rtrim((string) config('services.ai.url'), '/');
+        $model = (string) config('services.ai.model');
+
+        if ($this->usesGemini()) {
+            return [
+                'url' => $baseUrl.'/models/'.rawurlencode($model).':'.($stream ? 'streamGenerateContent?alt=sse' : 'generateContent'),
+                'payload' => [
+                    'systemInstruction' => [
+                        'parts' => [['text' => $this->systemPrompt($user)]],
+                    ],
+                    'contents' => $this->geminiContents($messages),
+                    'generationConfig' => ['maxOutputTokens' => self::MAX_TOKENS],
+                ],
+            ];
+        }
+
+        return [
+            'url' => $baseUrl.'/chat/completions',
+            'payload' => [
+                'model' => $model,
+                'messages' => array_merge(
+                    [['role' => 'system', 'content' => $this->systemPrompt($user)]],
+                    $messages
+                ),
+                'max_tokens' => self::MAX_TOKENS,
+                ...($stream ? ['stream' => true] : ['reasoning_effort' => 'low']),
+            ],
+        ];
+    }
+
+    private function httpRequest(bool $stream): PendingRequest
+    {
+        $request = Http::acceptJson()
+            ->asJson()
+            ->connectTimeout(10)
+            ->timeout($stream ? 120 : 35);
+
+        if ($stream) {
+            $request = $request->withOptions(['stream' => true]);
+        }
+
+        if ($this->usesGemini()) {
+            return $request->withHeaders([
+                'x-goog-api-key' => (string) config('services.ai.key'),
+            ]);
+        }
+
+        return $request->withToken((string) config('services.ai.key') ?: 'none');
+    }
+
+    private function usesGemini(): bool
+    {
+        return config('services.ai.provider') === 'gemini';
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array<int, array{role: string, parts: array<int, array<string, mixed>>}>
+     */
+    private function geminiContents(array $messages): array
+    {
+        $contents = [];
+
+        foreach ($messages as $message) {
+            $parts = [];
+            $content = $message['content'] ?? '';
+
+            if (is_string($content)) {
+                $parts[] = ['text' => $content];
+            } else {
+                foreach ($content as $part) {
+                    if (($part['type'] ?? null) === 'text' && is_string($part['text'] ?? null)) {
+                        $parts[] = ['text' => $part['text']];
+
+                        continue;
+                    }
+
+                    $imageUrl = $part['image_url']['url'] ?? null;
+
+                    if (is_string($imageUrl)
+                        && preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$#', $imageUrl, $matches) === 1) {
+                        $parts[] = [
+                            'inline_data' => [
+                                'mime_type' => $matches[1],
+                                'data' => $matches[2],
+                            ],
+                        ];
+                    }
+                }
+            }
+
+            if ($parts !== []) {
+                $contents[] = [
+                    'role' => ($message['role'] ?? 'user') === 'assistant' ? 'model' : 'user',
+                    'parts' => $parts,
+                ];
+            }
+        }
+
+        return $contents;
+    }
+
+    private function responseText(Response $response): ?string
+    {
+        if (! $this->usesGemini()) {
+            $text = $response->json('choices.0.message.content');
+
+            return is_string($text) ? $text : null;
+        }
+
+        $parts = $response->json('candidates.0.content.parts', []);
+        $text = collect($parts)
+            ->pluck('text')
+            ->filter(fn ($part): bool => is_string($part))
+            ->implode('');
+
+        return $text !== '' ? $text : null;
+    }
+
+    private function finishReason(Response $response): ?string
+    {
+        return $this->usesGemini()
+            ? $response->json('candidates.0.finishReason')
+            : $response->json('choices.0.finish_reason');
+    }
+
+    /**
+     * @param  array<string, mixed>  $chunk
+     */
+    private function streamText(array $chunk): string
+    {
+        if ($this->usesGemini()) {
+            $parts = $chunk['candidates'][0]['content']['parts'] ?? [];
+
+            return collect($parts)
+                ->pluck('text')
+                ->filter(fn ($part): bool => is_string($part))
+                ->implode('');
+        }
+
+        $text = $chunk['choices'][0]['delta']['content'] ?? '';
+
+        return is_string($text) ? $text : '';
     }
 
     /**

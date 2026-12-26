@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Livewire\ChatSidebar;
 use App\Models\Conversation;
+use App\Models\Message;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -28,6 +30,33 @@ class SavedConversationsTest extends TestCase
             ->call('toggleSaved', $conversation->id);
 
         $this->assertNull($conversation->fresh()->saved_at);
+    }
+
+    public function test_deleting_the_open_chat_removes_its_messages_and_uploaded_files(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $conversation = Conversation::create(['owner_id' => $user->id, 'title' => 'Chat with attachment']);
+        $message = Message::create([
+            'conversation_id' => $conversation->id,
+            'role' => 'user',
+            'content' => 'What is in this image?',
+            'image_path' => 'chat-images/'.$conversation->id.'/random-image.png',
+        ]);
+        Storage::disk('local')->put($message->image_path, 'image bytes');
+        Storage::disk('local')->put('chat-images/'.$conversation->id.'/orphaned-file.png', 'orphaned bytes');
+
+        $this->actingAs($user);
+
+        Livewire::test(ChatSidebar::class)
+            ->set('current', $conversation->id)
+            ->call('delete', $conversation->id)
+            ->assertRedirect(route('chats.index', absolute: false));
+
+        $this->assertDatabaseMissing('conversations', ['id' => $conversation->id]);
+        $this->assertDatabaseMissing('messages', ['id' => $message->id]);
+        $this->assertSame([], Storage::disk('local')->allFiles('chat-images/'.$conversation->id));
     }
 
     public function test_the_saved_filter_shows_only_saved_chats(): void

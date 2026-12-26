@@ -110,7 +110,7 @@ class ChatImageUploadTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         $invalidFiles = [
-            'text file' => UploadedFile::fake()->createWithContent('notes.txt', 'plain text'),
+            'unsupported file' => UploadedFile::fake()->createWithContent('notes.docx', 'plain text'),
             'gif image' => UploadedFile::fake()->image('animation.gif'),
             'large image' => UploadedFile::fake()->image('large.jpg')->size(6000),
         ];

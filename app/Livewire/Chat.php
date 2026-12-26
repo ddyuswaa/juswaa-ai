@@ -11,6 +11,7 @@ use App\Services\ClaudeService;
 use App\Services\MemoryManager;
 use App\Services\PdfTextExtractor;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -27,6 +28,8 @@ class Chat extends Component
     public string $input = '';
 
     public $attachment = null;
+
+    public $voiceAttachment = null;
 
     public ?string $error = null;
 
@@ -53,7 +56,30 @@ class Chat extends Component
         $messages = $errors['errors'] ?? null;
 
         if (! is_array($messages)) {
-            $this->addError($name, 'The file could not be uploaded. Try a smaller file (5 MB max) and check the server upload size limit.');
+            $this->addError($name, 'The upload failed because of a server error. Please try again.');
+
+            return;
+        }
+
+        $messageText = strtolower(implode(' ', array_merge(...array_map(
+            static fn (mixed $fieldMessages): array => (array) $fieldMessages,
+            $messages
+        ))));
+
+        if (str_contains($messageText, 'kilobytes') || str_contains($messageText, 'too large') || str_contains($messageText, 'greater than')) {
+            $this->addError($name, 'This file is too large. The maximum size is 5 MB.');
+
+            return;
+        }
+
+        if (str_contains($messageText, 'type') || str_contains($messageText, 'extension')) {
+            $this->addError($name, 'This file type is not supported. Choose a JPG, PNG, WEBP image, PDF, TXT, MD, CSV, or JSON file.');
+
+            return;
+        }
+
+        if ($messages === []) {
+            $this->addError($name, 'The upload failed because of a server error. Please try again.');
 
             return;
         }
@@ -61,9 +87,7 @@ class Chat extends Component
         foreach ($messages as $field => $fieldMessages) {
             $fieldName = $isMultiple ? str_replace('files', $name, $field) : str_replace('files.0', $name, $field);
 
-            foreach ((array) $fieldMessages as $message) {
-                $this->addError($fieldName, $message);
-            }
+            $this->addError($fieldName, 'The upload failed because of a server error. Please try again.');
         }
     }
 
@@ -80,12 +104,12 @@ class Chat extends Component
 
         $this->validate([
             'input' => ['nullable', 'string', 'max:5000'],
-            'attachment' => ['nullable', 'file', 'max:5120', 'extensions:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf'],
+            'attachment' => ['nullable', 'file', 'max:5120', 'extensions:jpg,jpeg,png,webp,pdf,txt,md,csv,json', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf,text/plain,text/markdown,text/csv,application/json'],
         ], [
             'attachment.max' => 'The file is too large. The limit is 5 MB.',
-            'attachment.extensions' => 'Only JPG, PNG, WEBP, and PDF files are allowed.',
-            'attachment.mimetypes' => 'This file is not a real JPG, PNG, WEBP, or PDF. Choose a real file.',
-            'attachment.uploaded' => 'The file could not be uploaded. Try a smaller file.',
+            'attachment.extensions' => 'Choose a JPG, PNG, WEBP image, PDF, TXT, MD, CSV, or JSON file.',
+            'attachment.mimetypes' => 'This file type does not match its contents. Choose a real supported file.',
+            'attachment.uploaded' => 'The upload failed because of a server error. Please try again.',
         ]);
 
         $text = trim($this->input);
@@ -103,7 +127,9 @@ class Chat extends Component
             return;
         }
 
-        $isPdf = $attachment !== null && $attachment->getMimeType() === 'application/pdf';
+        $mimeType = $attachment?->getMimeType();
+        $isPdf = $mimeType === 'application/pdf';
+        $isImage = is_string($mimeType) && str_starts_with($mimeType, 'image/');
         $attachmentText = null;
 
         if ($isPdf) {
@@ -120,6 +146,22 @@ class Chat extends Component
                 $this->addError('attachment', 'No readable text was found in this PDF. Scanned PDFs are not supported yet. Try a text-based PDF or upload a screenshot as an image.');
 
                 return;
+            }
+        }
+
+        if ($attachment !== null && ! $isPdf && ! $isImage) {
+            $attachmentText = mb_convert_encoding($attachment->get(), 'UTF-8', 'UTF-8');
+            $attachmentText = trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace(["\r\n", "\r"], "\n", $attachmentText)) ?? '');
+
+            if ($attachmentText === '') {
+                $this->addError('attachment', 'This file has no readable text. Try another file.');
+
+                return;
+            }
+
+            if (mb_strlen($attachmentText) > PdfTextExtractor::MAX_TEXT_LENGTH) {
+                $truncationNote = "\n\n[The rest of this file was cut because it is too long.]";
+                $attachmentText = rtrim(mb_substr($attachmentText, 0, PdfTextExtractor::MAX_TEXT_LENGTH - mb_strlen($truncationNote))).$truncationNote;
             }
         }
 
@@ -140,7 +182,7 @@ class Chat extends Component
             ? mb_substr(basename($attachment->getClientOriginalName()), 0, 255)
             : null;
 
-        $defaultContent = $isPdf ? 'What is in this document?' : 'What is in this image?';
+        $defaultContent = $isImage ? 'What is in this image?' : 'What is in this file?';
 
         $previousMessage = $this->conversation->messages()->orderByDesc('id')->first();
         $lastAssistant = $previousMessage?->role === 'assistant' ? $previousMessage : null;
@@ -170,6 +212,69 @@ class Chat extends Component
 
         $this->dispatch('conversation-updated');
         $this->dispatch('message-sent');
+    }
+
+    public function sendVoiceMessage(): bool
+    {
+        $this->ensureOwner();
+
+        $validated = $this->validate([
+            'voiceAttachment' => [
+                'required',
+                'file',
+                'max:5120',
+                'mimetypes:audio/webm,audio/ogg,application/ogg,audio/mp4,audio/x-m4a,audio/mpeg,audio/aac,audio/wav,audio/x-wav,audio/wave',
+            ],
+        ], [
+            'voiceAttachment.max' => 'This voice message is too large. The maximum size is 5 MB.',
+            'voiceAttachment.mimetypes' => 'This audio format is not supported. Record the message again in a supported browser.',
+            'voiceAttachment.uploaded' => 'The voice message could not be uploaded. Please try again.',
+        ]);
+
+        $voiceAttachment = $validated['voiceAttachment'];
+        $extension = match ($voiceAttachment->getMimeType()) {
+            'audio/webm' => 'webm',
+            'audio/ogg', 'application/ogg' => 'ogg',
+            'audio/mp4', 'audio/x-m4a', 'audio/aac' => 'm4a',
+            'audio/mpeg' => 'mp3',
+            'audio/wav', 'audio/x-wav', 'audio/wave' => 'wav',
+            default => 'audio',
+        };
+        $attachmentName = Str::uuid().'.'.$extension;
+        $attachmentPath = $voiceAttachment->storeAs(
+            'chat-audio/'.$this->conversation->id,
+            $attachmentName,
+            'local'
+        );
+
+        $this->conversation->messages()->create([
+            'role' => 'user',
+            'content' => 'Voice message',
+            'image_path' => $attachmentPath,
+            'attachment_name' => $attachmentName,
+        ]);
+
+        $this->voiceAttachment = null;
+        $this->resetValidation('voiceAttachment');
+        $this->dispatch('conversation-updated');
+        $this->dispatch('scroll-bottom');
+
+        return true;
+    }
+
+    public function sendVoiceTranscript(
+        string $transcript,
+        AiUsage $usage,
+        PdfTextExtractor $pdfTextExtractor,
+        MemoryManager $memoryManager
+    ): bool {
+        $previousMessageId = $this->conversation->messages()->max('id');
+        $this->input = trim($transcript);
+        $this->send($usage, $pdfTextExtractor, $memoryManager);
+
+        $latestMessage = $this->conversation->messages()->latest('id')->first(['id', 'role']);
+
+        return $latestMessage?->role === 'user' && (int) $latestMessage->id !== (int) $previousMessageId;
     }
 
     /**

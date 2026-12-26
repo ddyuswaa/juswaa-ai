@@ -118,6 +118,44 @@ class ChatPdfAttachmentTest extends TestCase
         $this->assertStringContainsString('The launch code is pineapple.', $pdfMessage['content']);
     }
 
+    public function test_user_can_attach_a_text_file_and_its_contents_are_sent_to_the_ai(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $conversation = Conversation::create(['owner_id' => $user->id]);
+
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->set('attachment', UploadedFile::fake()->createWithContent('notes.txt', 'The launch code is pineapple.'))
+            ->set('input', 'What is the launch code?')
+            ->call('send')
+            ->assertHasNoErrors()
+            ->assertSee('notes.txt');
+
+        $message = $conversation->messages()->firstOrFail();
+        $this->assertSame('The launch code is pineapple.', $message->attachment_text);
+        Storage::disk('local')->assertExists($message->image_path);
+
+        $captured = null;
+        $this->mock(ClaudeService::class)
+            ->shouldReceive('chat')
+            ->once()
+            ->withArgs(function (array $history) use (&$captured): bool {
+                $captured = $history;
+
+                return true;
+            })
+            ->andReturn('The launch code is pineapple.');
+
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->call('getReply')
+            ->assertSet('error', null);
+
+        $this->assertNotNull($captured);
+        $this->assertStringContainsString('<document name="notes.txt">', $captured[0]['content']);
+        $this->assertStringContainsString('The launch code is pineapple.', $captured[0]['content']);
+    }
+
     public function test_pdf_with_no_readable_text_is_rejected(): void
     {
         Storage::fake('local');

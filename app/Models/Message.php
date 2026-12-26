@@ -23,11 +23,27 @@ class Message extends Model
     }
 
     /**
-     * Whether the stored attachment is a PDF document. PDF uploads always
-     * store their extracted text; images never do.
+     * Whether the stored attachment is a PDF document.
      */
     public function isPdfAttachment(): bool
     {
+        return strtolower(pathinfo($this->attachment_name ?? '', PATHINFO_EXTENSION)) === 'pdf';
+    }
+
+    public function isDocumentAttachment(): bool
+    {
         return $this->attachment_text !== null;
+    }
+
+    public function isAudioAttachment(): bool
+    {
+        return in_array(strtolower(pathinfo($this->attachment_name ?? '', PATHINFO_EXTENSION)), [
+            'aac',
+            'm4a',
+            'mp3',
+            'ogg',
+            'wav',
+            'webm',
+        ], true);
     }
 }

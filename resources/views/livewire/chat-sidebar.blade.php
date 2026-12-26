@@ -114,7 +114,7 @@
             @auth
                 <a href="{{ route('settings.memory') }}" wire:navigate class="block rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Memory</a>
             @endauth
-            <button type="button" wire:click="openSettings" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</button>
+            <a href="{{ route('settings.custom-instructions') }}" wire:navigate @click="open = false" class="block rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</a>
         </div>
     </div>
 

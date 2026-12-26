@@ -207,6 +207,25 @@ class CustomInstructionsTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
+    public function test_sidebar_settings_menu_links_to_the_full_settings_page(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Livewire::test(ChatSidebar::class)
+            ->assertSee('href="'.route('settings.custom-instructions').'"', false)
+            ->assertSee('wire:navigate', false)
+            ->assertDontSee('wire:click="openSettings"', false)
+            ->assertDontSee('role="dialog"', false);
+
+        $this->get(route('settings.custom-instructions'))
+            ->assertOk()
+            ->assertSee('Back to chats')
+            ->assertSee('Reply language')
+            ->assertSee('Custom instructions')
+            ->assertSee('Save settings');
+    }
+
     public function test_chat_service_sends_saved_custom_instructions_in_the_system_prompt(): void
     {
         config([

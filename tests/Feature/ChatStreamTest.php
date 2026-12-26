@@ -120,6 +120,28 @@ class ChatStreamTest extends TestCase
         ]);
     }
 
+    public function test_the_stream_route_is_throttled(): void
+    {
+        $user = User::factory()->create();
+        $conversation = Conversation::create(['owner_id' => $user->id]);
+        $this->actingAs($user);
+
+        $this->mock(ClaudeService::class, function ($mock): void {
+            $mock->shouldReceive('streamChat')->times(10)->andReturnUsing(fn () => (function () {
+                yield 'Reply';
+            })());
+        });
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $conversation->messages()->create(['role' => 'user', 'content' => 'Question']);
+            $this->post(route('chats.stream', $conversation))->assertOk()->streamedContent();
+        }
+
+        $conversation->messages()->create(['role' => 'user', 'content' => 'One too many']);
+
+        $this->post(route('chats.stream', $conversation))->assertStatus(429);
+    }
+
     public function test_the_stream_does_nothing_when_the_last_message_is_not_from_the_user(): void
     {
         $user = User::factory()->create();

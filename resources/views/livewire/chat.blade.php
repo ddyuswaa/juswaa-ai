@@ -1,6 +1,7 @@
-<section class="flex min-h-screen flex-col"
+<section class="flex h-full min-h-0 flex-col"
     x-data="{
         streaming: false,
+        streamController: null,
         streamText: '',
         streamError: null,
         streamUrl: '{{ route('chats.stream', $conversation) }}',
@@ -9,9 +10,11 @@
             this.streaming = true;
             this.streamText = '';
             this.streamError = null;
+            this.streamController = new AbortController();
             try {
                 const response = await fetch(this.streamUrl, {
                     method: 'POST',
+                    signal: this.streamController.signal,
                     headers: {
                         'Accept': 'text/event-stream',
                         'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
@@ -44,11 +47,19 @@
                 }
             } catch (error) {
                 this.streamText = '';
-                this.streamError = 'Sorry, the reply could not be loaded. Please try again.';
+                if (!this.streamController?.signal.aborted) {
+                    this.streamError = 'Sorry, the reply could not be loaded. Please try again.';
+                }
             } finally {
                 this.streaming = false;
+                this.streamController = null;
                 setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 50);
             }
+        },
+        stopStream() {
+            this.streamController?.abort();
+            this.streamText = '';
+            this.streamError = 'Generation stopped. You can try again when ready.';
         }
     }"
     x-init="$nextTick(() => window.scrollTo(0, document.documentElement.scrollHeight))"
@@ -216,6 +227,12 @@
 
         <div x-show="streaming && streamText === ''" class="flex justify-start" role="status" aria-live="polite">
             <div class="animate-pulse text-[15px] text-stone-500 dark:text-stone-400">Thinking…</div>
+        </div>
+
+        <div x-show="streaming" class="flex justify-start">
+            <div class="ml-10">
+                <button type="button" x-on:click="stopStream()" class="rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800">Stop generating</button>
+            </div>
         </div>
 
         <div wire:loading wire:target="getReply,regenerate,send" class="flex justify-start" role="status" aria-live="polite">

@@ -19,6 +19,7 @@ class ClaudeServiceTest extends TestCase
         Sleep::fake();
 
         config([
+            'services.ai.provider' => 'openai-compatible',
             'services.ai.url' => 'https://ai.example.test',
             'services.ai.key' => 'test-key',
             'services.ai.model' => 'test-model',
@@ -133,5 +134,85 @@ class ClaudeServiceTest extends TestCase
         $reply = app(ClaudeService::class)->chat([['role' => 'user', 'content' => 'Hi']]);
 
         $this->assertSame('Hello there.', $reply);
+    }
+
+    public function test_gemini_receives_an_image_as_inline_data_with_the_question(): void
+    {
+        config([
+            'services.ai.provider' => 'gemini',
+            'services.ai.url' => 'https://ai.example.test/v1beta',
+            'services.ai.model' => 'gemini-test',
+        ]);
+
+        Http::fake([
+            'ai.example.test/*' => Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => 'A cat.']]], 'finishReason' => 'STOP']],
+            ]),
+        ]);
+
+        $reply = app(ClaudeService::class)->chat([[
+            'role' => 'user',
+            'content' => [
+                ['type' => 'text', 'text' => 'What is in this image?'],
+                ['type' => 'image_url', 'image_url' => ['url' => 'data:image/jpeg;base64,Y2F0']],
+            ],
+        ]]);
+
+        $this->assertSame('A cat.', $reply);
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/models/gemini-test:generateContent')
+            && $request->hasHeader('x-goog-api-key', 'test-key')
+            && ($request->data()['contents'][0]['parts'][0]['text'] ?? null) === 'What is in this image?'
+            && ($request->data()['contents'][0]['parts'][1]['inline_data']['mime_type'] ?? null) === 'image/jpeg'
+            && ($request->data()['contents'][0]['parts'][1]['inline_data']['data'] ?? null) === 'Y2F0'
+            && isset($request->data()['systemInstruction']['parts'][0]['text']));
+    }
+
+    public function test_gemini_receives_extracted_pdf_text_as_user_context(): void
+    {
+        config([
+            'services.ai.provider' => 'gemini',
+            'services.ai.url' => 'https://ai.example.test/v1beta',
+            'services.ai.model' => 'gemini-test',
+        ]);
+
+        Http::fake([
+            'ai.example.test/*' => Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => 'The code is pineapple.']]], 'finishReason' => 'STOP']],
+            ]),
+        ]);
+
+        $reply = app(ClaudeService::class)->chat([[
+            'role' => 'user',
+            'content' => 'What is the code? The attached PDF says pineapple.',
+        ]]);
+
+        $this->assertSame('The code is pineapple.', $reply);
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/models/gemini-test:generateContent')
+            && str_contains($request->data()['contents'][0]['parts'][0]['text'] ?? '', 'attached PDF says pineapple'));
+    }
+
+    public function test_gemini_streams_the_multimodal_request_using_its_sse_endpoint(): void
+    {
+        config([
+            'services.ai.provider' => 'gemini',
+            'services.ai.url' => 'https://ai.example.test/v1beta',
+            'services.ai.model' => 'gemini-test',
+        ]);
+
+        Http::fake([
+            'ai.example.test/*' => Http::response("data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"A cat.\"}]}}]}\n\n"),
+        ]);
+
+        $chunks = iterator_to_array(app(ClaudeService::class)->streamChat([[
+            'role' => 'user',
+            'content' => [
+                ['type' => 'text', 'text' => 'What is in this image?'],
+                ['type' => 'image_url', 'image_url' => ['url' => 'data:image/png;base64,Y2F0']],
+            ],
+        ]]));
+
+        $this->assertSame(['A cat.'], $chunks);
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/models/gemini-test:streamGenerateContent?alt=sse')
+            && ($request->data()['contents'][0]['parts'][1]['inline_data']['mime_type'] ?? null) === 'image/png');
     }
 }

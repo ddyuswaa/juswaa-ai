@@ -22,11 +22,10 @@
         };
 
         const resolveFallbackTheme = () => {
-            return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            return 'light';
         };
 
-        // The saved account theme wins. A theme toggled in this session updates
-        // the in-memory value so Livewire navigation never flips back.
+        // The saved account theme wins; new visitors start with the light theme.
         let currentUserTheme = savedUserTheme;
         let activeTheme = null;
 

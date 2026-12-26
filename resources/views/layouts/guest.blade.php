@@ -18,9 +18,6 @@
     </head>
     <body class="font-sans text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
         <div class="relative min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-stone-50 dark:bg-stone-950">
-            <div class="absolute right-4 top-4">
-                <x-theme-toggle />
-            </div>
             <div>
                 <a href="/" wire:navigate class="flex flex-col items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400">
                     <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-lg font-semibold text-white dark:bg-stone-100 dark:text-stone-900">J</span>

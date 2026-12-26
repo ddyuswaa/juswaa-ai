@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div class="flex min-h-screen bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+    <div class="flex h-full min-h-0 bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100">
         <livewire:chat-sidebar />
         <section class="flex min-w-0 flex-1 items-center justify-center px-6 py-16 text-center">
             <div class="max-w-md">
@@ -11,7 +11,7 @@
                 <form method="POST" action="{{ route('chats.store') }}" class="mt-7">
                     @csrf
                     <button class="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-stone-400 focus:ring-offset-2 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white">
-                        <span aria-hidden="true">＋</span> New chat
+                        <span aria-hidden="true">+</span> New chat
                     </button>
                 </form>
             </div>

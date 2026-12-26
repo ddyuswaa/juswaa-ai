@@ -17,7 +17,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-        <div class="min-h-screen bg-stone-50 dark:bg-stone-950">
+        <div @class(['min-h-screen bg-stone-50 dark:bg-stone-950', 'h-screen overflow-hidden' => request()->routeIs('chats.*')])>
             @auth
                 @unless (request()->routeIs('chats.*'))
                     <livewire:layout.navigation />
@@ -34,7 +34,7 @@
             @endif
 
             <!-- Page Content -->
-            <main @class(['min-h-screen' => request()->routeIs('chats.*')])>
+            <main @class(['h-full min-h-0' => request()->routeIs('chats.*')])>
                 {{ $slot }}
             </main>
         </div>

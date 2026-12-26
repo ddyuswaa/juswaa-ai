@@ -80,7 +80,8 @@ Never commit real values. `.env.example` has safe placeholders only.
 | `DB_CONNECTION` | `sqlite` locally, `mysql`/`pgsql` in production |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Database connection (when not using SQLite) |
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | Laravel drivers |
-| `AI_BASE_URL` | OpenAI-compatible base URL for the AI provider |
+| `AI_PROVIDER` | `gemini` or `openai-compatible` |
+| `AI_BASE_URL` | Provider API base URL; Gemini uses `https://generativelanguage.googleapis.com/v1beta` |
 | `AI_API_KEY` | AI provider key (may be empty for local models) |
 | `AI_MODEL` | Model name |
 | `AI_DAILY_LIMIT` | Messages per user per day (default 20) |
@@ -106,13 +107,12 @@ vendor\bin\pint --dirty --format agent
 
 ## Scalability notes
 
-- **Synchronous AI call:** `ClaudeService::chat()` runs inside the Livewire request. A slow provider keeps that request open (35s per attempt, up to 3 tries). This is fine for a personal app, but it ties up a PHP worker under load.
+- **Synchronous AI call:** `ClaudeService::chat()` runs inside the Livewire request when used directly. The chat page streams replies through a separate server-sent events route. A slow provider still occupies a PHP worker while the stream is open.
 - **SQLite vs production DB:** SQLite is great locally. In production use MySQL or Postgres so concurrent writes (messages, daily counters, sessions) do not lock the file.
 - **Daily counters:** stored on the `users` table (`daily_messages_used`, `daily_messages_date`). Under heavy parallel sends, use a transaction or atomic increment to avoid lost counts.
 - **History trimming:** only the last 30 messages are sent to the AI, and the history always starts with a user message. This caps prompt size and cost. If you add summarization later, keep the same boundary.
 - **Next step — queue:** move `getReply()` to a queued job and poll or broadcast the result, so the web request returns at once.
-- **Next step — streaming:** use server-sent events or Livewire `stream()` to show tokens as they arrive instead of waiting for the full reply.
-- **Next step — cache:** rate limiting already uses Laravel's cache. Use Redis or Memcached in production.
+- **Cache:** rate limiting uses Laravel's cache. Use Redis or Memcached in production for shared, low-latency limits across app instances.
 
 ## Security notes
 
@@ -123,15 +123,18 @@ vendor\bin\pint --dirty --format agent
 - Registration is invite-only and closed when `REGISTRATION_INVITE_CODE` is empty. Invite codes are compared with `hash_equals`.
 - Theme, tone, language, and rule values are validated against whitelists on the server.
 - Daily and per-minute limits are enforced server-side in `Chat`.
+- The stream route has an HTTP throttle, and Livewire temporary uploads are limited to 20 requests per minute per client IP.
 - Custom instructions are HTML-escaped and wrapped in `<user_instructions>` tags so they cannot break the system prompt.
 - The AI API key stays in `.env` on the server and is never sent to the browser.
 - `.env` is gitignored and must never be committed.
 
 ## Roadmap
 
-- Streaming replies (token by token)
 - Long-term memory and conversation summaries
 - More settings (temperature, model choice, per-chat instructions)
 - Profile improvements (avatar, passwordless login)
-- File attachments (upload and read documents in a chat)
 - Background jobs for long replies
+
+## AI provider
+
+The app supports Gemini's native `generateContent` and `streamGenerateContent` APIs. Set `AI_PROVIDER=gemini`, `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, `AI_API_KEY`, and `AI_MODEL` in `.env`. Image attachments are sent as Gemini inline image data; PDF attachments are sent as extracted text context. Set `AI_PROVIDER=openai-compatible` to use an OpenAI-compatible endpoint instead.

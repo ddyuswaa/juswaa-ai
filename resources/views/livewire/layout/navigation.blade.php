@@ -45,7 +45,6 @@ new class extends Component
 
             <!-- Settings Dropdown -->
             <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                <x-theme-toggle class="me-3" />
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button type="button" aria-haspopup="menu" x-bind:aria-expanded="open.toString()" class="inline-flex items-center rounded-lg border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-stone-600 transition duration-150 ease-in-out hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:bg-stone-900 dark:text-stone-300 dark:hover:text-white">
@@ -80,7 +79,6 @@ new class extends Component
 
             <!-- Hamburger -->
             <div class="-me-2 flex items-center gap-2 sm:hidden">
-                <x-theme-toggle />
                 <button type="button" @click="open = ! open" x-bind:aria-expanded="open.toString()" aria-controls="mobile-menu" aria-label="Toggle navigation menu" class="inline-flex items-center justify-center rounded-lg p-2 text-stone-500 transition duration-150 ease-in-out hover:bg-stone-100 hover:text-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                         <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />

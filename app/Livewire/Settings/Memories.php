@@ -67,9 +67,14 @@ class Memories extends Component
             return;
         }
 
+        if ($memoryManager->isDuplicate($this->currentUser(), $content, $memory->id)) {
+            $this->addError('editingContent', 'That memory already exists.');
+
+            return;
+        }
+
         $memory->update(['content' => $content]);
         $this->cancelEdit();
-        $this->dispatch('memory-updated');
     }
 
     public function delete(int|string $id): void
@@ -77,11 +82,9 @@ class Memories extends Component
         $memory = $this->findOwnedMemory($id);
         $memory->delete();
 
-        if ($this->editingId == $memory->id) {
+        if ((string) $this->editingId === (string) $memory->id) {
             $this->cancelEdit();
         }
-
-        $this->dispatch('memory-updated');
     }
 
     public function render(): View

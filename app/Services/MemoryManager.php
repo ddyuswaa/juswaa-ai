@@ -72,7 +72,7 @@ class MemoryManager
     /**
      * Read a new fact from a clear request such as "remember that I study Laravel".
      */
-    public function requestedFact(string $message): ?string
+    private function requestedFact(string $message): ?string
     {
         $pattern = '/^(?:(?:please|hey|ok|okay|can you|could you|would you)\s+)*remember(?:\s+that|\s+this)?\s*[:,]?\s*(.+)$/isu';
 
@@ -88,7 +88,7 @@ class MemoryManager
     /**
      * Whether the message clearly agrees to save a suggested memory.
      */
-    public function isApproval(string $message): bool
+    private function isApproval(string $message): bool
     {
         $normalized = mb_strtolower(trim($message));
         $normalized = trim((string) preg_replace('/\s+/u', ' ', $normalized), ' .,!?:;)(');
@@ -103,15 +103,28 @@ class MemoryManager
     /**
      * Read the fact from the assistant's suggestion question.
      */
-    public function suggestedFact(string $assistantReply): ?string
+    private function suggestedFact(string $assistantReply): ?string
     {
-        if (preg_match('/do you want me to remember:\s*([^\n?]+)/i', $assistantReply, $match) !== 1) {
+        if (preg_match('/do you want me to remember\s*\**\s*:\s*\**\s*([^\n?]+)/i', $assistantReply, $match) !== 1) {
             return null;
         }
 
         $fact = $this->clean(trim($match[1], " \t\n\r\0\x0B*_\"'`"));
 
         return $fact === '' ? null : $fact;
+    }
+
+    /**
+     * Whether the user already has this memory, ignoring case. One memory can be skipped.
+     */
+    public function isDuplicate(User $user, string $fact, ?int $ignoreId = null): bool
+    {
+        $needle = mb_strtolower($fact);
+
+        return $user->memories()
+            ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
+            ->pluck('content')
+            ->contains(fn ($content): bool => mb_strtolower(trim((string) $content)) === $needle);
     }
 
     /**
@@ -131,14 +144,5 @@ class MemoryManager
         $fact = rtrim($fact, " \t\n\r\0\x0B.!?");
 
         return mb_substr($fact, 0, self::MAX_LENGTH);
-    }
-
-    private function isDuplicate(User $user, string $fact): bool
-    {
-        $needle = mb_strtolower($fact);
-
-        return $user->memories()->pluck('content')->contains(
-            fn ($content): bool => mb_strtolower(trim((string) $content)) === $needle
-        );
     }
 }

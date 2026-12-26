@@ -43,7 +43,9 @@ Route::get('/chats/{conversation}', function (Conversation $conversation) use ($
     return view('chats.show', ['conversation' => $conversation]);
 })->name('chats.show');
 
-Route::post('/chats/{conversation}/stream', ChatStreamController::class)->name('chats.stream');
+Route::post('/chats/{conversation}/stream', ChatStreamController::class)
+    ->middleware('throttle:10,1')
+    ->name('chats.stream');
 
 Route::get('/chats/{conversation}/export', function (Conversation $conversation) use ($ownedConversations) {
     abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);

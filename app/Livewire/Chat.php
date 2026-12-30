@@ -56,7 +56,7 @@ class Chat extends Component
         $messages = $errors['errors'] ?? null;
 
         if (! is_array($messages)) {
-            $this->addError($name, 'The upload failed because of a server error. Please try again.');
+            $this->addError($name, 'The server returned an invalid upload response. Its PHP upload limit may be too low, or the upload service may be unavailable. Please retry.');
 
             return;
         }
@@ -79,7 +79,7 @@ class Chat extends Component
         }
 
         if ($messages === []) {
-            $this->addError($name, 'The upload failed because of a server error. Please try again.');
+            $this->addError($name, 'The server rejected this upload. Check the file size and format, then retry.');
 
             return;
         }
@@ -87,7 +87,7 @@ class Chat extends Component
         foreach ($messages as $field => $fieldMessages) {
             $fieldName = $isMultiple ? str_replace('files', $name, $field) : str_replace('files.0', $name, $field);
 
-            $this->addError($fieldName, 'The upload failed because of a server error. Please try again.');
+            $this->addError($fieldName, 'The server rejected this upload. Check the file size and format, then retry.');
         }
     }
 
@@ -109,7 +109,7 @@ class Chat extends Component
             'attachment.max' => 'The file is too large. The limit is 5 MB.',
             'attachment.extensions' => 'Choose a JPG, PNG, WEBP image, PDF, TXT, MD, CSV, or JSON file.',
             'attachment.mimetypes' => 'This file type does not match its contents. Choose a real supported file.',
-            'attachment.uploaded' => 'The upload failed because of a server error. Please try again.',
+            'attachment.uploaded' => 'The file could not be uploaded. Check your connection and try again.',
         ]);
 
         $text = trim($this->input);
@@ -223,19 +223,19 @@ class Chat extends Component
                 'required',
                 'file',
                 'max:5120',
-                'mimetypes:audio/webm,audio/ogg,application/ogg,audio/mp4,audio/x-m4a,audio/mpeg,audio/aac,audio/wav,audio/x-wav,audio/wave',
+                'mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/mp4,video/mp4,audio/x-m4a,audio/mpeg,audio/aac,audio/wav,audio/x-wav,audio/wave',
             ],
         ], [
             'voiceAttachment.max' => 'This voice message is too large. The maximum size is 5 MB.',
             'voiceAttachment.mimetypes' => 'This audio format is not supported. Record the message again in a supported browser.',
-            'voiceAttachment.uploaded' => 'The voice message could not be uploaded. Please try again.',
+            'voiceAttachment.uploaded' => 'The voice message could not be uploaded. Check your connection and try again.',
         ]);
 
         $voiceAttachment = $validated['voiceAttachment'];
         $extension = match ($voiceAttachment->getMimeType()) {
-            'audio/webm' => 'webm',
+            'audio/webm', 'video/webm' => 'webm',
             'audio/ogg', 'application/ogg' => 'ogg',
-            'audio/mp4', 'audio/x-m4a', 'audio/aac' => 'm4a',
+            'audio/mp4', 'video/mp4', 'audio/x-m4a', 'audio/aac' => 'm4a',
             'audio/mpeg' => 'mp3',
             'audio/wav', 'audio/x-wav', 'audio/wave' => 'wav',
             default => 'audio',

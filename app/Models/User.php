@@ -70,6 +70,20 @@ class User extends Authenticatable
     }
 
     /**
+     * Attach chats created in the current guest session to this account.
+     */
+    public function claimGuestConversations(string $sessionId): void
+    {
+        Conversation::query()
+            ->whereNull('owner_id')
+            ->where('session_id', $sessionId)
+            ->update([
+                'owner_id' => $this->getKey(),
+                'session_id' => null,
+            ]);
+    }
+
+    /**
      * @return HasMany<Memory, $this>
      */
     public function memories(): HasMany

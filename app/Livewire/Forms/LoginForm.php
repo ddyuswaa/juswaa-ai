@@ -28,6 +28,7 @@ class LoginForm extends Form
      */
     public function authenticate(): void
     {
+        $sessionId = session()->getId();
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only(['email', 'password']), $this->remember)) {
@@ -38,6 +39,7 @@ class LoginForm extends Form
             ]);
         }
 
+        Auth::user()?->claimGuestConversations($sessionId);
         RateLimiter::clear($this->throttleKey());
     }
 

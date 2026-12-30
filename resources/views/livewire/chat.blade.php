@@ -150,8 +150,10 @@
             const mimeType = this.recordedVoice.type.split(';')[0] || 'audio/webm';
             const extensions = {
                 'audio/webm': 'webm',
+                'video/webm': 'webm',
                 'audio/ogg': 'ogg',
                 'audio/mp4': 'm4a',
+                'video/mp4': 'm4a',
                 'audio/x-m4a': 'm4a',
                 'audio/mpeg': 'mp3',
                 'audio/aac': 'm4a',
@@ -177,12 +179,12 @@
                         this.recordedVoice = null;
                     }
                 } catch (error) {
-                    this.voiceClientError = 'The voice message could not be uploaded. Please try again.';
+                    this.voiceClientError = error?.message || 'The voice message was uploaded, but could not be saved. Please retry.';
                 } finally {
                     this.voiceUploading = false;
                 }
             }, () => {
-                this.voiceClientError = 'The voice message could not be uploaded. Please try again.';
+                this.voiceClientError = 'The server returned an invalid upload response. Its PHP upload limit may be too low, or the upload service may be unavailable. Please retry.';
                 this.voiceUploading = false;
             });
         },

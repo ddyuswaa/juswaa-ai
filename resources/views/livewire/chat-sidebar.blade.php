@@ -109,7 +109,7 @@
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
                 </a>
             @else
-                <p class="px-3 py-2 text-xs text-stone-500 dark:text-stone-400">Chats are saved in this browser session.</p>
+                <p class="px-3 py-2 text-xs text-stone-500 dark:text-stone-400">Sign in or create an account to keep your chats with you.</p>
             @endauth
             @auth
                 <a href="{{ route('settings.memory') }}" wire:navigate class="block rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Memory</a>

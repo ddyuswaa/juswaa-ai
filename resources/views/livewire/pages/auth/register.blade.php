@@ -21,6 +21,7 @@ new #[Layout('layouts.guest')]
      */
     public function register(): void
     {
+        $sessionId = session()->getId();
         $this->email = Str::lower(trim($this->email));
 
         $validated = $this->validate([
@@ -34,6 +35,7 @@ new #[Layout('layouts.guest')]
         event(new Registered($user = User::create($validated)));
 
         Auth::login($user);
+        $user->claimGuestConversations($sessionId);
 
         $this->redirect(route('chats.index', absolute: false), navigate: true);
     }

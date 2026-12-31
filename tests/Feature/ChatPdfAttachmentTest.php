@@ -26,10 +26,10 @@ class ChatPdfAttachmentTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->createWithContent(
+            ->set('attachments', [UploadedFile::fake()->createWithContent(
                 'notes.pdf',
                 $this->makePdf('The launch code is pineapple.')
-            ))
+            )])
             ->set('input', 'What is the launch code?')
             ->call('send')
             ->assertHasNoErrors()
@@ -77,10 +77,10 @@ class ChatPdfAttachmentTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->createWithContent(
+            ->set('attachments', [UploadedFile::fake()->createWithContent(
                 'notes.pdf',
                 $this->makePdf('The launch code is pineapple.')
-            ))
+            )])
             ->set('input', 'What is the launch code?')
             ->call('send')
             ->assertHasNoErrors();
@@ -126,7 +126,7 @@ class ChatPdfAttachmentTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->createWithContent('notes.txt', 'The launch code is pineapple.'))
+            ->set('attachments', [UploadedFile::fake()->createWithContent('notes.txt', 'The launch code is pineapple.')])
             ->set('input', 'What is the launch code?')
             ->call('send')
             ->assertHasNoErrors()
@@ -164,10 +164,10 @@ class ChatPdfAttachmentTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->createWithContent('scan.pdf', $this->makePdf('')))
+            ->set('attachments', [UploadedFile::fake()->createWithContent('scan.pdf', $this->makePdf(''))])
             ->set('input', 'Read this')
             ->call('send')
-            ->assertHasErrors('attachment');
+            ->assertHasErrors('attachments');
 
         $this->assertDatabaseCount('messages', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -181,10 +181,10 @@ class ChatPdfAttachmentTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->createWithContent('broken.pdf', '%PDF-1.4 this is broken'))
+            ->set('attachments', [UploadedFile::fake()->createWithContent('broken.pdf', '%PDF-1.4 this is broken')])
             ->set('input', 'Read this')
             ->call('send')
-            ->assertHasErrors('attachment');
+            ->assertHasErrors('attachments');
 
         $this->assertDatabaseCount('messages', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -198,10 +198,10 @@ class ChatPdfAttachmentTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->createWithContent(
+            ->set('attachments', [UploadedFile::fake()->createWithContent(
                 'long.pdf',
                 $this->makePdf(str_repeat('A', 21000))
-            ))
+            )])
             ->set('input', 'Summarize this')
             ->call('send')
             ->assertHasNoErrors();

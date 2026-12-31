@@ -24,7 +24,7 @@ class ChatImageUploadTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->image('chart.png'))
+            ->set('attachments', [UploadedFile::fake()->image('chart.png')])
             ->call('send')
             ->assertHasNoErrors()
             ->assertSee('Image attached to message');
@@ -46,7 +46,7 @@ class ChatImageUploadTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()->image('photo.jpg'))
+            ->set('attachments', [UploadedFile::fake()->image('photo.jpg')])
             ->set('input', 'What is in this image?')
             ->call('send')
             ->assertHasNoErrors();
@@ -92,11 +92,11 @@ class ChatImageUploadTest extends TestCase
         $conversation = Conversation::create(['owner_id' => $user->id]);
 
         Livewire::test(Chat::class, ['conversation' => $conversation])
-            ->set('attachment', UploadedFile::fake()
+            ->set('attachments', [UploadedFile::fake()
                 ->createWithContent('fake.jpg', 'this is not an image')
-                ->mimeType('text/plain'))
+                ->mimeType('text/plain')])
             ->call('send')
-            ->assertHasErrors('attachment');
+            ->assertHasErrors('attachments.0');
 
         $this->assertDatabaseCount('messages', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -112,16 +112,23 @@ class ChatImageUploadTest extends TestCase
         $invalidFiles = [
             'unsupported file' => UploadedFile::fake()->createWithContent('notes.docx', 'plain text'),
             'gif image' => UploadedFile::fake()->image('animation.gif'),
-            'large image' => UploadedFile::fake()->image('large.jpg')->size(6000),
         ];
 
         foreach ($invalidFiles as $file) {
             Livewire::test(Chat::class, ['conversation' => $conversation])
                 ->set('input', 'Look at this')
-                ->set('attachment', $file)
+                ->set('attachments', [$file])
                 ->call('send')
-                ->assertHasErrors('attachment');
+                ->assertHasErrors('attachments.0');
         }
+
+        // Oversized files are rejected by the temporary upload limit before send().
+        Livewire::test(Chat::class, ['conversation' => $conversation])
+            ->call('_uploadErrored', 'attachments', json_encode([
+                'errors' => ['files.0' => ['The files.0 must not be greater than 5120 kilobytes.']],
+            ]), true)
+            ->assertHasErrors('attachments')
+            ->assertSee('This file is too large. The maximum size is 5 MB.');
 
         $this->assertDatabaseCount('messages', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());

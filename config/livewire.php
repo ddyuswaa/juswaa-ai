@@ -2,6 +2,7 @@
 
 return [
     'temporary_file_upload' => [
-        'middleware' => 'throttle:20,1',
+        'rules' => 'required|file|max:5120',
+        'middleware' => 'throttle:60,1',
     ],
 ];

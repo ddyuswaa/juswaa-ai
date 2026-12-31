@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\MessageAttachment;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class ChatHistory
 {
-    /** Maximum total PDF text sent in one request. */
+    /** Maximum total document text sent in one request. */
     public const int MAX_DOCUMENT_CHARS = 20000;
 
     /**
@@ -26,9 +27,10 @@ class ChatHistory
     {
         /** @var Collection<int, Message> $messages */
         $messages = $conversation->messages()
+            ->with('attachments')
             ->orderByDesc('id')
             ->limit($limit)
-            ->get(['id', 'role', 'content', 'image_path', 'attachment_name', 'attachment_text'])
+            ->get()
             ->reverse()
             ->values();
 
@@ -36,27 +38,35 @@ class ChatHistory
             $messages->shift();
         }
 
-        $documentTexts = $this->documentTextsFor($messages);
+        $documentContexts = $this->documentContextsFor($messages);
 
         return $messages
-            ->map(function (Message $message) use ($documentTexts): array {
+            ->map(function (Message $message) use ($documentContexts): array {
                 $text = $message->content;
 
-                if (isset($documentTexts[$message->id])) {
-                    $text = $this->appendDocumentContext(
-                        $text,
-                        $message->attachment_name ?? 'document',
-                        $documentTexts[$message->id]
-                    );
+                foreach ($documentContexts[(int) $message->id] ?? [] as $document) {
+                    $text = $this->appendDocumentContext($text, $document['name'], $document['text']);
                 }
 
-                $imageUrl = $this->imageDataUrlFor($message);
+                $imageUrls = [];
+
+                foreach ($message->attachmentItems() as $attachment) {
+                    if (! $attachment->isImage()) {
+                        continue;
+                    }
+
+                    $imageUrl = $this->imageDataUrlFor($attachment);
+
+                    if ($imageUrl !== null) {
+                        $imageUrls[] = ['type' => 'image_url', 'image_url' => ['url' => $imageUrl]];
+                    }
+                }
 
                 return [
                     'role' => $message->role,
-                    'content' => $imageUrl === null ? $text : [
+                    'content' => $imageUrls === [] ? $text : [
                         ['type' => 'text', 'text' => $text],
-                        ['type' => 'image_url', 'image_url' => ['url' => $imageUrl]],
+                        ...$imageUrls,
                     ],
                 ];
             })
@@ -66,60 +76,75 @@ class ChatHistory
     /**
      * A data URL for a stored image attachment, or null for other files.
      */
-    private function imageDataUrlFor(Message $message): ?string
+    private function imageDataUrlFor(MessageAttachment $attachment): ?string
     {
         $disk = Storage::disk('local');
 
-        if ($message->image_path === null || ! $disk->exists($message->image_path)) {
+        if ($attachment->path === null || ! $disk->exists($attachment->path)) {
             return null;
         }
 
-        $mimeType = $disk->mimeType($message->image_path);
+        $mimeType = $disk->mimeType($attachment->path);
 
         if (! is_string($mimeType) || ! str_starts_with($mimeType, 'image/')) {
             return null;
         }
 
-        return "data:{$mimeType};base64,".base64_encode($disk->get($message->image_path));
+        return "data:{$mimeType};base64,".base64_encode($disk->get($attachment->path));
     }
 
     /**
-     * Keep the newest PDF text first, up to the request limit.
+     * Keep the newest document text first, up to the request limit.
      *
      * @param  Collection<int, Message>  $messages
-     * @return array<int, string>
+     * @return array<int, array<int, array{name: string, text: string}>>
      */
-    private function documentTextsFor(Collection $messages): array
+    private function documentContextsFor(Collection $messages): array
     {
         $remaining = self::MAX_DOCUMENT_CHARS;
-        $texts = [];
+        $contexts = [];
 
         foreach ($messages->reverse() as $message) {
-            if ($remaining <= 0) {
-                break;
-            }
+            $documents = [];
 
-            $text = $message->attachment_text;
-
-            if ($text === null || $text === '') {
-                continue;
-            }
-
-            if (mb_strlen($text) > $remaining) {
-                $note = "\n\n[The rest of this document was cut because the total document limit was reached.]";
-
-                if ($remaining <= mb_strlen($note)) {
-                    break;
+            foreach ($message->attachmentItems() as $attachment) {
+                if (! $attachment->isDocument()) {
+                    continue;
                 }
 
-                $text = rtrim(mb_substr($text, 0, $remaining - mb_strlen($note))).$note;
+                $text = $attachment->text;
+
+                if ($text === null || $text === '') {
+                    continue;
+                }
+
+                if ($remaining <= 0) {
+                    break 2;
+                }
+
+                if (mb_strlen($text) > $remaining) {
+                    $note = "\n\n[The rest of this document was cut because the total document limit was reached.]";
+
+                    if ($remaining <= mb_strlen($note)) {
+                        break 2;
+                    }
+
+                    $text = rtrim(mb_substr($text, 0, $remaining - mb_strlen($note))).$note;
+                }
+
+                $documents[] = [
+                    'name' => (string) ($attachment->name ?: 'document'),
+                    'text' => $text,
+                ];
+                $remaining -= mb_strlen($text);
             }
 
-            $texts[(int) $message->id] = $text;
-            $remaining -= mb_strlen($text);
+            if ($documents !== []) {
+                $contexts[(int) $message->id] = $documents;
+            }
         }
 
-        return $texts;
+        return $contexts;
     }
 
     private function appendDocumentContext(string $question, string $name, string $text): string

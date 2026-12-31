@@ -76,6 +76,48 @@
     display: none !important;
 }
 
+.code-block {
+    border-radius: .75rem;
+    overflow: hidden;
+    background: #292524;
+}
+
+.code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .375rem .75rem;
+    background: #1c1917;
+    color: #d6d3d1;
+    font-size: .75rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.code-block-actions {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.code-block-header button {
+    cursor: pointer;
+    border-radius: .375rem;
+    padding: .125rem .5rem;
+    color: #d6d3d1;
+    transition: background-color .15s, color .15s;
+}
+
+.code-block-header button:hover {
+    background: #44403c;
+    color: #fff;
+}
+
+.md .code-block pre {
+    margin-top: 0;
+    border-radius: 0;
+}
+
 @layer base {
     :where(a, button, input, textarea, select, [role="radio"]):focus-visible {
         outline: 2px solid rgb(var(--color-stone-500));

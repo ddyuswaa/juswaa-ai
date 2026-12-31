@@ -3,6 +3,7 @@
 use App\Http\Controllers\ChatStreamController;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\MessageAttachment;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -66,11 +67,20 @@ Route::get('/chats/{conversation}/export', function (Conversation $conversation)
     ]);
 })->name('chats.export');
 
-Route::get('/chats/{conversation}/messages/{message}/image', function (Conversation $conversation, Message $message) use ($ownedConversations) {
+Route::get('/chats/{conversation}/messages/{message}/image/{attachment?}', function (Conversation $conversation, Message $message, ?MessageAttachment $attachment = null) use ($ownedConversations) {
     abort_unless($ownedConversations()->whereKey($conversation->id)->exists(), 403);
-    abort_unless($message->conversation_id === $conversation->id && $message->image_path !== null, 404);
+    abort_unless($message->conversation_id === $conversation->id, 404);
 
-    return Storage::disk('local')->response($message->image_path);
+    $path = $message->image_path;
+
+    if ($attachment !== null) {
+        abort_unless((int) $attachment->message_id === (int) $message->id, 404);
+        $path = $attachment->path;
+    }
+
+    abort_unless($path !== null, 404);
+
+    return Storage::disk('local')->response($path);
 })->name('chats.messages.image');
 
 Route::middleware(['auth'])->group(function (): void {

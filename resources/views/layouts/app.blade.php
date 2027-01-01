@@ -16,9 +16,23 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        <style>
+            .chat-page-shell {
+                height: 100vh;
+                height: 100dvh;
+                min-height: 0;
+                overflow: hidden;
+            }
+
+            .chat-page-shell > main {
+                height: 100%;
+                min-height: 0;
+                overflow: hidden;
+            }
+        </style>
     </head>
     <body class="font-sans antialiased text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-        <div @class(['min-h-screen bg-stone-50 dark:bg-stone-950', 'h-screen overflow-hidden' => request()->routeIs('chats.*')])>
+        <div @class(['min-h-screen bg-stone-50 dark:bg-stone-950', 'chat-page-shell' => request()->routeIs('chats.*')])>
             @auth
                 @unless (request()->routeIs('chats.*'))
                     <livewire:layout.navigation />

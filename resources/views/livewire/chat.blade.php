@@ -41,6 +41,7 @@
         dictationRecognition: null,
         dictationBaseText: '',
         autoScroll: true,
+        showJumpToLatest: false,
         messagesObserver: null,
         streamUrl: '{{ route('chats.stream', $conversation) }}',
         init() {
@@ -69,6 +70,7 @@
             if (!el) { return; }
 
             this.autoScroll = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            this.showJumpToLatest = !this.autoScroll;
         },
         scrollMessagesToBottom() {
             const el = this.$refs.messages;
@@ -77,14 +79,16 @@
         scrollMessagesToBottomIfFollowing() {
             if (this.autoScroll) { this.scrollMessagesToBottom(); }
         },
-        scrollMessagesToTop() {
-            this.autoScroll = false;
-            this.$refs.messages?.scrollTo({ top: 0, behavior: 'smooth' });
-        },
         scrollMessagesToBottomSmooth() {
             this.autoScroll = true;
-            const el = this.$refs.messages;
-            if (el) { el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }
+            this.showJumpToLatest = false;
+            this.$nextTick(() => {
+                const el = this.$refs.messages;
+                if (!el) { return; }
+
+                const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+                el.scrollTo({ top: el.scrollHeight, behavior });
+            });
         },
         captureLivewireUploadFailures() {
             if (window.__ddyuswaaUploadDiagnosticsInstalled) { return; }
@@ -841,29 +845,13 @@
     x-on:drop.prevent="handleDrop($event)"
     x-on:ddyuswaa-open-panel.window="openArtifact($event.detail)"
     x-on:keydown.escape.window="if (artifactOpen) closeArtifact()"
-    x-on:message-sent.window="$nextTick(() => { autoScroll = true; scrollMessagesToBottom(); startStream(); })"
+    x-on:message-sent.window="$nextTick(() => { scrollMessagesToBottomIfFollowing(); startStream(); })"
     x-on:stream-finished.window="finishVoiceReply()"
-    x-on:scroll-bottom.window="$nextTick(() => { autoScroll = true; scrollMessagesToBottom(); })">
+    x-on:scroll-bottom.window="$nextTick(() => scrollMessagesToBottomIfFollowing())">
     <div x-cloak x-show="attachmentDragActive" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 p-6" aria-hidden="true">
         <div class="rounded-2xl border-2 border-dashed border-stone-300 bg-white px-8 py-6 text-center text-sm font-medium text-stone-700 shadow-xl dark:border-stone-600 dark:bg-stone-900 dark:text-stone-200">
             Drop files to attach them
         </div>
-    </div>
-    <div class="fixed bottom-24 right-4 z-20 flex flex-col gap-2 sm:right-6" aria-label="Chat scroll controls">
-        <button type="button" x-on:click="scrollMessagesToTop()"
-            class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-lg transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white"
-            aria-label="Scroll to top" title="Scroll to top">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m5 15 7-7 7 7" />
-            </svg>
-        </button>
-        <button type="button" x-on:click="scrollMessagesToBottomSmooth()"
-            class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-lg transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white"
-            aria-label="Scroll to bottom" title="Scroll to bottom">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7" />
-            </svg>
-        </button>
     </div>
     <header
         class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-stone-100 bg-white/90 px-4 pl-16 backdrop-blur md:px-8 dark:border-stone-800 dark:bg-stone-950/90">
@@ -951,9 +939,42 @@
         .dark .md hr {
             border-color: rgb(var(--color-stone-700));
         }
+
+        .chat-messages {
+            min-height: 0;
+            overscroll-behavior: contain;
+            scrollbar-color: rgb(var(--color-stone-400)) transparent;
+            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            border: 2px solid transparent;
+            border-radius: 9999px;
+            background-clip: content-box;
+            background-color: rgb(var(--color-stone-400));
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background-color: rgb(var(--color-stone-500));
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .chat-messages {
+                scroll-behavior: auto;
+            }
+        }
     </style>
 
-    <div x-ref="messages" class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain" aria-live="polite"
+    <div x-ref="messages" class="chat-messages min-h-0 flex-1 overflow-x-hidden overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stone-400" tabindex="0" role="log" aria-label="Chat messages" aria-live="polite"
         x-on:scroll.passive="handleMessagesScroll()">
         <div x-ref="messagesContent" class="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 px-4 pb-10 pt-6 sm:px-8 sm:pb-12 sm:pt-8">
         @if ($messages->isEmpty())
@@ -1202,6 +1223,16 @@
                     @endforeach
                 </div>
             @endif
+            <div x-cloak x-show="showJumpToLatest" class="mb-3 flex justify-center">
+                <button type="button" x-on:click="scrollMessagesToBottomSmooth()"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 shadow-lg hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+                    aria-label="Jump to latest message">
+                    <span>Jump to latest</span>
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7" />
+                    </svg>
+                </button>
+            </div>
             <form wire:submit="send"
                 x-on:submit="stopDictation()"
                 data-has-attachment="{{ count($attachments) > 0 ? '1' : '0' }}"

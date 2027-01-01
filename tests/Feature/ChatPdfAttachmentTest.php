@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers chat pdf attachment test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use App\Livewire\Chat;

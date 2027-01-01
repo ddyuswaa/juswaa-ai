@@ -1,3 +1,4 @@
+{{-- Renders the verify email interface view. --}}
 <?php
 
 use App\Livewire\Actions\Logout;

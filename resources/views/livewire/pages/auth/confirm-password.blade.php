@@ -1,3 +1,4 @@
+{{-- Renders the confirm password interface view. --}}
 <?php
 
 use Illuminate\Support\Facades\Auth;

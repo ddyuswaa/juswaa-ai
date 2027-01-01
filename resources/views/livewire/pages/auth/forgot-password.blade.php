@@ -1,3 +1,4 @@
+{{-- Renders the forgot password interface view. --}}
 <?php
 
 use Illuminate\Support\Facades\Password;

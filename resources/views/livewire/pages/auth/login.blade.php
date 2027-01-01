@@ -1,3 +1,4 @@
+{{-- Renders the login interface view. --}}
 <?php
 
 use App\Livewire\Forms\LoginForm;

@@ -1,3 +1,4 @@
+{{-- Renders the modal interface view. --}}
 @props([
     'name',
     'show' => false,

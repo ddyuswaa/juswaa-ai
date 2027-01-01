@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers password reset test behavior with automated tests.
+ */
+
 namespace Tests\Feature\Auth;
 
 use App\Models\User;

@@ -61,10 +61,11 @@ PROMPT;
      *
      * @param  array  $messages  List of ['role' => 'user'|'assistant', 'content' => '...'].
      * @param  User|null  $user  When given, their tone/language/rules are added to the prompt.
+     * @param  string|null  $projectContext  When given, the project instructions and reference text are added to the prompt.
      *
      * @throws AiServiceException With a user-safe message when anything goes wrong.
      */
-    public function chat(array $messages, ?User $user = null): string
+    public function chat(array $messages, ?User $user = null, ?string $projectContext = null): string
     {
         // Lift PHP's default 30s limit. Worst case here is 3 attempts x 35s plus
         // short pauses, which stays under 180s.
@@ -77,7 +78,7 @@ PROMPT;
             throw new AiServiceException('The AI service is not set up yet.');
         }
 
-        $definition = $this->requestDefinition($messages, $user, false);
+        $definition = $this->requestDefinition($messages, $user, false, $projectContext);
 
         try {
             $response = $this->httpRequest(false)
@@ -129,11 +130,12 @@ PROMPT;
      * choices[0].delta.content, and the last event is "data: [DONE]".
      *
      * @param  array<int, array<string, mixed>>  $messages
+     * @param  string|null  $projectContext  When given, the project instructions and reference text are added to the prompt.
      * @return Generator<int, string>
      *
      * @throws AiServiceException With a user-safe message when anything goes wrong.
      */
-    public function streamChat(array $messages, ?User $user = null): Generator
+    public function streamChat(array $messages, ?User $user = null, ?string $projectContext = null): Generator
     {
         set_time_limit(180);
 
@@ -142,7 +144,7 @@ PROMPT;
             throw new AiServiceException('The AI service is not set up yet.');
         }
 
-        $definition = $this->requestDefinition($messages, $user, true);
+        $definition = $this->requestDefinition($messages, $user, true, $projectContext);
 
         try {
             $response = $this->httpRequest(true)->post($definition['url'], $definition['payload']);
@@ -195,7 +197,7 @@ PROMPT;
      * @param  array<int, array<string, mixed>>  $messages
      * @return array{url: string, payload: array<string, mixed>}
      */
-    private function requestDefinition(array $messages, ?User $user, bool $stream): array
+    private function requestDefinition(array $messages, ?User $user, bool $stream, ?string $projectContext = null): array
     {
         $baseUrl = rtrim((string) config('services.ai.url'), '/');
         $model = (string) config('services.ai.model');
@@ -205,7 +207,7 @@ PROMPT;
                 'url' => $baseUrl.'/models/'.rawurlencode($model).':'.($stream ? 'streamGenerateContent?alt=sse' : 'generateContent'),
                 'payload' => [
                     'systemInstruction' => [
-                        'parts' => [['text' => $this->systemPrompt($user)]],
+                        'parts' => [['text' => $this->systemPrompt($user, $projectContext)]],
                     ],
                     'contents' => $this->geminiContents($messages),
                     'generationConfig' => ['maxOutputTokens' => self::MAX_TOKENS],
@@ -218,7 +220,7 @@ PROMPT;
             'payload' => [
                 'model' => $model,
                 'messages' => array_merge(
-                    [['role' => 'system', 'content' => $this->systemPrompt($user)]],
+                    [['role' => 'system', 'content' => $this->systemPrompt($user, $projectContext)]],
                     $messages
                 ),
                 'max_tokens' => self::MAX_TOKENS,
@@ -346,7 +348,7 @@ PROMPT;
      * Build the system prompt: the base instruction plus the user's saved
      * preferences and memories.
      */
-    private function systemPrompt(?User $user): string
+    private function systemPrompt(?User $user, ?string $projectContext = null): string
     {
         $prompt = self::BASE_PROMPT;
 
@@ -354,6 +356,11 @@ PROMPT;
         $today = now();
         $prompt .= "\n\nToday is ".$today->format('l, j F Y').'.';
         $prompt .= ' Use this date when the user asks about today, and ignore any date in the chat history.';
+
+        // Project instructions and reference text apply only to chats in that project.
+        if (is_string($projectContext) && trim($projectContext) !== '') {
+            $prompt .= "\n\n".$projectContext;
+        }
 
         // No user means no personalization.
         if ($user === null) {

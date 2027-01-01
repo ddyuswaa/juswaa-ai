@@ -1,3 +1,4 @@
+{{-- Renders the custom instructions interface view. --}}
 <section
     x-data="{
         selectedTheme: @entangle('theme'),

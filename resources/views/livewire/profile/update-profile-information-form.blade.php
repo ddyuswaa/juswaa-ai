@@ -1,3 +1,4 @@
+{{-- Renders the update profile information form interface view. --}}
 <?php
 
 use App\Models\User;

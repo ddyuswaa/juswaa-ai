@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Registers the application's console routes.
+ */
+
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 

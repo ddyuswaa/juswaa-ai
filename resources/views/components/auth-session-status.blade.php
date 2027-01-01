@@ -1,3 +1,4 @@
+{{-- Renders the auth session status interface view. --}}
 @props(['status'])
 
 @if ($status)

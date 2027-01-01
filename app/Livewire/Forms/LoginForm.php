@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Manages the login form Livewire component.
+ */
+
 namespace App\Livewire\Forms;
 
 use Illuminate\Auth\Events\Lockout;

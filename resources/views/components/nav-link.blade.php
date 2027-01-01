@@ -1,3 +1,4 @@
+{{-- Renders the nav link interface view. --}}
 @props(['active'])
 
 @php

@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers chat voice upload test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use App\Livewire\Chat;

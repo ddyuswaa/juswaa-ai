@@ -1,3 +1,4 @@
+{{-- Renders the settings layout interface view. --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
@@ -57,6 +58,8 @@
                     @endif
                     <a href="{{ route('settings.memory') }}" wire:navigate
                         class="block rounded-lg px-2 py-1.5 text-sm font-medium transition {{ request()->routeIs('settings.memory') ? 'bg-stone-200/80 text-stone-900 dark:bg-stone-800 dark:text-stone-100' : 'text-stone-700 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100' }}">Memory</a>
+                    <a href="{{ route('projects.index') }}" wire:navigate
+                        class="block rounded-lg px-2 py-1.5 text-sm font-medium transition {{ request()->routeIs('projects.index') ? 'bg-stone-200/80 text-stone-900 dark:bg-stone-800 dark:text-stone-100' : 'text-stone-700 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100' }}">Projects</a>
                 </nav>
 
                 @auth

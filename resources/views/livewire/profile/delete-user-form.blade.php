@@ -1,3 +1,4 @@
+{{-- Renders the delete user form interface view. --}}
 <?php
 
 use App\Livewire\Actions\Logout;

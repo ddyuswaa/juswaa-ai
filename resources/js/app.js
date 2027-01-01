@@ -7,7 +7,7 @@
     const LONG_CHARS = 800;
 
     const openInPanel = (detail) => {
-        window.dispatchEvent(new CustomEvent('ddyuswaa:open-panel', { detail }));
+        window.dispatchEvent(new CustomEvent('ddyuswaa-open-panel', { detail }));
     };
 
     const enhanceCodeBlock = (pre) => {

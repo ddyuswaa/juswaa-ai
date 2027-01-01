@@ -1,3 +1,4 @@
+{{-- Renders the reset password interface view. --}}
 <?php
 
 use Illuminate\Auth\Events\PasswordReset;

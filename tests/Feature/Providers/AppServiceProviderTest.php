@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers app service provider test behavior with automated tests.
+ */
+
 namespace Tests\Feature\Providers;
 
 use Illuminate\Foundation\Console\ServeCommand;

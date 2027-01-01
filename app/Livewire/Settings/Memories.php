@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Manages the memories Livewire component.
+ */
+
 namespace App\Livewire\Settings;
 
 use App\Models\Memory;

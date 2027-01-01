@@ -1,3 +1,4 @@
+{{-- Renders the update password form interface view. --}}
 <?php
 
 use Illuminate\Support\Facades\Auth;

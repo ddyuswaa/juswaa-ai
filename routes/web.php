@@ -1,9 +1,15 @@
 <?php
 
+
+/**
+ * Registers the application's web routes.
+ */
+
 use App\Http\Controllers\ChatStreamController;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -88,6 +94,19 @@ Route::middleware(['auth'])->group(function (): void {
     Route::view('profile', 'profile')->name('profile');
     Route::view('settings/custom-instructions', 'settings.custom-instructions')->name('settings.custom-instructions');
     Route::view('settings/memory', 'settings.memory')->name('settings.memory');
+    Route::view('projects', 'projects.index')->name('projects.index');
+
+    Route::post('/projects/{project}/chats', function (Project $project) {
+        abort_unless((int) $project->owner_id === (int) auth()->id(), 403);
+
+        $conversation = Conversation::create([
+            'owner_id' => auth()->id(),
+            'project_id' => $project->id,
+            'session_id' => request()->session()->getId(),
+        ]);
+
+        return redirect()->route('chats.show', $conversation);
+    })->name('projects.chats.store');
 
     Route::post('/theme', function (Request $request) {
         $validated = $request->validate([

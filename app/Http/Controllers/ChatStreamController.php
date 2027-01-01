@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Services\AiUsage;
 use App\Services\ChatHistory;
 use App\Services\ClaudeService;
+use App\Services\ProjectContext;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -20,7 +21,7 @@ use Throwable;
  */
 class ChatStreamController extends Controller
 {
-    public function __invoke(Request $request, Conversation $conversation, ClaudeService $ai, AiUsage $usage, ChatHistory $history): StreamedResponse
+    public function __invoke(Request $request, Conversation $conversation, ClaudeService $ai, AiUsage $usage, ChatHistory $history, ProjectContext $projectContext): StreamedResponse
     {
         $user = $request->user();
 
@@ -44,11 +45,13 @@ class ChatStreamController extends Controller
             return $this->errorStream('There is no question to answer. Please send your message again.');
         }
 
-        return response()->stream(function () use ($conversation, $ai, $usage, $history, $user): void {
+        $projectContextPrompt = $projectContext->forConversation($conversation);
+
+        return response()->stream(function () use ($conversation, $ai, $usage, $history, $user, $projectContextPrompt): void {
             $reply = '';
 
             try {
-                foreach ($ai->streamChat($history->build($conversation), $user) as $chunk) {
+                foreach ($ai->streamChat($history->build($conversation), $user, $projectContextPrompt) as $chunk) {
                     $reply .= $chunk;
                     $this->sendEvent(['text' => $chunk]);
 

@@ -1,3 +1,4 @@
+{{-- Renders the input error interface view. --}}
 @props(['messages'])
 
 @if ($messages)

@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers example test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;

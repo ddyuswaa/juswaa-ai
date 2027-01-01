@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Manages the chat Livewire component.
+ */
+
 namespace App\Livewire;
 
 use App\Exceptions\AiServiceException;
@@ -10,6 +15,7 @@ use App\Services\ChatHistory;
 use App\Services\ClaudeService;
 use App\Services\MemoryManager;
 use App\Services\PdfTextExtractor;
+use App\Services\ProjectContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -415,7 +421,7 @@ class Chat extends Component
     /**
      * Ask the AI for a reply to the latest user message.
      */
-    public function getReply(ClaudeService $claude, AiUsage $usage, ChatHistory $history): void
+    public function getReply(ClaudeService $claude, AiUsage $usage, ChatHistory $history, ProjectContext $projectContext): void
     {
         $user = $this->ensureOwner();
         $this->error = null;
@@ -434,7 +440,11 @@ class Chat extends Component
         }
 
         try {
-            $reply = $claude->chat($history->build($this->conversation, self::HISTORY_LIMIT), $user);
+            $reply = $claude->chat(
+                $history->build($this->conversation, self::HISTORY_LIMIT),
+                $user,
+                $projectContext->forConversation($this->conversation)
+            );
         } catch (AiServiceException $exception) {
             $this->error = $exception->getMessage();
             $this->canRetry = true;
@@ -462,7 +472,7 @@ class Chat extends Component
     /**
      * Replace the newest assistant reply with a fresh one.
      */
-    public function regenerate(ClaudeService $claude, AiUsage $usage, ChatHistory $history): void
+    public function regenerate(ClaudeService $claude, AiUsage $usage, ChatHistory $history, ProjectContext $projectContext): void
     {
         $this->ensureOwner();
         $this->error = null;
@@ -476,7 +486,7 @@ class Chat extends Component
 
         $lastMessage->delete();
 
-        $this->getReply($claude, $usage, $history);
+        $this->getReply($claude, $usage, $history, $projectContext);
     }
 
     /**
@@ -603,6 +613,7 @@ class Chat extends Component
         return view('livewire.chat', [
             'messages' => $this->conversation->messages()->with('attachments')->orderBy('id')->get(),
             'themes' => User::THEMES,
+            'project' => $this->conversation->project,
         ]);
     }
 }

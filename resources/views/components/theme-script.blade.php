@@ -1,3 +1,4 @@
+{{-- Renders the theme script interface view. --}}
 <script>
     (() => {
         const allowedThemes = @js(array_keys(\App\Models\User::THEMES));

@@ -1,3 +1,4 @@
+// Configures the vite.config build behavior.
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 

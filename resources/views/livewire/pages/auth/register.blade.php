@@ -1,3 +1,4 @@
+{{-- Renders the register interface view. --}}
 <?php
 
 use App\Models\User;

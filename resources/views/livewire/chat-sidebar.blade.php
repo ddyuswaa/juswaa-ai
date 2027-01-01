@@ -1,3 +1,4 @@
+{{-- Renders the chat sidebar interface view. --}}
 <aside x-data="{ open: false }" class="relative z-20 shrink-0">
     <button @click="open = !open" class="fixed left-3 top-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 shadow-sm md:hidden dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200" aria-label="Toggle sidebar">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -112,9 +113,9 @@
                 <p class="px-3 py-2 text-xs text-stone-500 dark:text-stone-400">Sign in or create an account to keep your chats with you.</p>
             @endauth
             @auth
-                <a href="{{ route('settings.memory') }}" wire:navigate class="block rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Memory</a>
+                <button type="button" data-projects-trigger x-on:click="open = false; $dispatch('open-projects-modal')" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Projects</button>
             @endauth
-            <a href="{{ route('settings.custom-instructions') }}" wire:navigate @click="open = false" class="block rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</a>
+            <button type="button" data-settings-trigger x-on:click="open = false; $dispatch('open-chat-settings')" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white">Settings</button>
         </div>
     </div>
 

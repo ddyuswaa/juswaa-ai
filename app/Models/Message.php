@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Defines the message Eloquent model.
+ */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Collection;

@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Defines the conversation Eloquent model.
+ */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +18,7 @@ class Conversation extends Model
 
     protected $fillable = [
         'owner_id',
+        'project_id',
         'user_id',
         'session_id',
         'title',
@@ -45,6 +51,14 @@ class Conversation extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /**
+     * @return BelongsTo<Project, $this>
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /**

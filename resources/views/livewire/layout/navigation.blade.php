@@ -1,3 +1,4 @@
+{{-- Renders the navigation interface view. --}}
 <?php
 
 use App\Livewire\Actions\Logout;

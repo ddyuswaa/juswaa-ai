@@ -1,3 +1,4 @@
+{{-- Renders the chat interface view. --}}
 <section class="flex h-full min-h-0 flex-col"
     x-data="{
         streaming: false,
@@ -39,9 +40,51 @@
         dictating: false,
         dictationRecognition: null,
         dictationBaseText: '',
+        autoScroll: true,
+        messagesObserver: null,
         streamUrl: '{{ route('chats.stream', $conversation) }}',
         init() {
             this.captureLivewireUploadFailures();
+            this.initMessagesScroll();
+        },
+        initMessagesScroll() {
+            this.$nextTick(() => {
+                this.scrollMessagesToBottom();
+                this.observeMessages();
+            });
+        },
+        observeMessages() {
+            this.messagesObserver?.disconnect();
+            if (typeof ResizeObserver === 'undefined') { return; }
+
+            this.messagesObserver = new ResizeObserver(() => {
+                if (this.autoScroll) { this.scrollMessagesToBottom(); }
+            });
+
+            if (this.$refs.messagesContent) { this.messagesObserver.observe(this.$refs.messagesContent); }
+            if (this.$refs.composer) { this.messagesObserver.observe(this.$refs.composer); }
+        },
+        handleMessagesScroll() {
+            const el = this.$refs.messages;
+            if (!el) { return; }
+
+            this.autoScroll = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        },
+        scrollMessagesToBottom() {
+            const el = this.$refs.messages;
+            if (el) { el.scrollTop = el.scrollHeight; }
+        },
+        scrollMessagesToBottomIfFollowing() {
+            if (this.autoScroll) { this.scrollMessagesToBottom(); }
+        },
+        scrollMessagesToTop() {
+            this.autoScroll = false;
+            this.$refs.messages?.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        scrollMessagesToBottomSmooth() {
+            this.autoScroll = true;
+            const el = this.$refs.messages;
+            if (el) { el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }
         },
         captureLivewireUploadFailures() {
             if (window.__ddyuswaaUploadDiagnosticsInstalled) { return; }
@@ -684,7 +727,10 @@
                         const line = part.split('\n').find((row) => row.startsWith('data:'));
                         if (!line) { continue; }
                         const payload = JSON.parse(line.slice(5).trim());
-                        if (payload.text) { this.streamText += payload.text; }
+                        if (payload.text) {
+                            this.streamText += payload.text;
+                            this.scrollMessagesToBottomIfFollowing();
+                        }
                         if (payload.error) { this.streamError = payload.error; this.streamText = ''; finished = true; }
                         if (payload.done) { finished = true; }
                     }
@@ -706,7 +752,7 @@
             } finally {
                 this.streaming = false;
                 this.streamController = null;
-                setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 50);
+                this.$nextTick(() => this.scrollMessagesToBottomIfFollowing());
             }
         },
         stopStream() {
@@ -787,32 +833,31 @@
             URL.revokeObjectURL(url);
         }
     }"
-    x-init="$nextTick(() => window.scrollTo(0, document.documentElement.scrollHeight))"
     x-on:change.capture="if ($event.target.matches('input[type=file]')) handleAttachmentInput($event)"
     x-on:paste="handlePaste($event)"
     x-on:dragenter.prevent="if ($event.dataTransfer?.types?.includes('Files')) { dragDepth++; attachmentDragActive = true; }"
     x-on:dragover.prevent
     x-on:dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) { attachmentDragActive = false; }"
     x-on:drop.prevent="handleDrop($event)"
-    x-on:ddyuswaa:open-panel.window="openArtifact($event.detail)"
+    x-on:ddyuswaa-open-panel.window="openArtifact($event.detail)"
     x-on:keydown.escape.window="if (artifactOpen) closeArtifact()"
-    x-on:message-sent.window="$nextTick(() => startStream())"
+    x-on:message-sent.window="$nextTick(() => { autoScroll = true; scrollMessagesToBottom(); startStream(); })"
     x-on:stream-finished.window="finishVoiceReply()"
-    x-on:scroll-bottom.window="$nextTick(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }))">
+    x-on:scroll-bottom.window="$nextTick(() => { autoScroll = true; scrollMessagesToBottom(); })">
     <div x-cloak x-show="attachmentDragActive" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 p-6" aria-hidden="true">
         <div class="rounded-2xl border-2 border-dashed border-stone-300 bg-white px-8 py-6 text-center text-sm font-medium text-stone-700 shadow-xl dark:border-stone-600 dark:bg-stone-900 dark:text-stone-200">
             Drop files to attach them
         </div>
     </div>
     <div class="fixed bottom-24 right-4 z-20 flex flex-col gap-2 sm:right-6" aria-label="Chat scroll controls">
-        <button type="button" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })"
+        <button type="button" x-on:click="scrollMessagesToTop()"
             class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-lg transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white"
             aria-label="Scroll to top" title="Scroll to top">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="m5 15 7-7 7 7" />
             </svg>
         </button>
-        <button type="button" x-on:click="window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })"
+        <button type="button" x-on:click="scrollMessagesToBottomSmooth()"
             class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-lg transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white"
             aria-label="Scroll to bottom" title="Scroll to bottom">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -821,9 +866,14 @@
         </button>
     </div>
     <header
-        class="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-stone-100 bg-white/90 px-4 pl-16 backdrop-blur md:px-8 dark:border-stone-800 dark:bg-stone-950/90">
+        class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-stone-100 bg-white/90 px-4 pl-16 backdrop-blur md:px-8 dark:border-stone-800 dark:bg-stone-950/90">
         <span class="w-10 shrink-0 md:hidden" aria-hidden="true"></span>
-        <h1 class="max-w-xl truncate text-center text-sm font-medium text-stone-700 dark:text-stone-200">{{ $conversation->title }}</h1>
+        <div class="flex min-w-0 flex-col items-center text-center">
+            <h1 class="max-w-xl truncate text-sm font-medium text-stone-700 dark:text-stone-200">{{ $conversation->title }}</h1>
+            @if ($project)
+                <span class="max-w-xs truncate text-[11px] text-stone-500 dark:text-stone-400">Project: {{ $project->name }}</span>
+            @endif
+        </div>
         <a href="{{ route('chats.export', $conversation) }}"
             class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white"
             title="Export this chat as Markdown" aria-label="Export this chat as Markdown">
@@ -903,7 +953,9 @@
         }
     </style>
 
-    <div x-ref="messages" class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pb-12 pt-6 sm:px-8 sm:pb-16 sm:pt-8" aria-live="polite">
+    <div x-ref="messages" class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain" aria-live="polite"
+        x-on:scroll.passive="handleMessagesScroll()">
+        <div x-ref="messagesContent" class="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 px-4 pb-10 pt-6 sm:px-8 sm:pb-12 sm:pt-8">
         @if ($messages->isEmpty())
             <div class="flex flex-1 flex-col items-center justify-center pb-16 text-center">
                 <div
@@ -1039,10 +1091,11 @@
         <div wire:loading wire:target="getReply,regenerate,send" class="flex justify-start" role="status" aria-live="polite">
             <div class="animate-pulse text-[15px] text-stone-500 dark:text-stone-400">Thinking…</div>
         </div>
+        </div>
     </div>
 
-    <div
-        class="sticky bottom-0 bg-gradient-to-t from-white via-white to-white/0 px-4 pb-4 pt-6 sm:px-8 sm:pb-6 sm:pt-10 dark:from-stone-950 dark:via-stone-950 dark:to-stone-950/0">
+    <div x-ref="composer"
+        class="shrink-0 bg-gradient-to-t from-white via-white to-white/0 px-4 pb-4 pt-6 sm:px-8 sm:pb-6 sm:pt-10 dark:from-stone-950 dark:via-stone-950 dark:to-stone-950/0">
         <div class="mx-auto w-full max-w-3xl">
             @if ($error)
                 <div role="alert"

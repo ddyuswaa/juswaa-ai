@@ -1,3 +1,4 @@
+{{-- Renders the memories interface view. --}}
 <section class="space-y-10">
     <header>
         <h2 class="text-base font-semibold text-stone-900 dark:text-stone-100">Memory</h2>

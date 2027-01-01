@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers claude service test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use App\Exceptions\AiServiceException;

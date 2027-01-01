@@ -1,3 +1,4 @@
+{{-- Renders the action message interface view. --}}
 @props(['on'])
 
 <div x-data="{ shown: false, timeout: null }"

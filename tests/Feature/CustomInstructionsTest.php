@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers custom instructions test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use App\Livewire\ChatSidebar;
@@ -207,16 +212,15 @@ class CustomInstructionsTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_sidebar_settings_menu_links_to_the_full_settings_page(): void
+    public function test_sidebar_settings_button_opens_the_modal_and_the_settings_page_still_works(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user);
 
         Livewire::test(ChatSidebar::class)
-            ->assertSee('href="'.route('settings.custom-instructions').'"', false)
-            ->assertSee('wire:navigate', false)
-            ->assertDontSee('wire:click="openSettings"', false)
-            ->assertDontSee('role="dialog"', false);
+            ->assertSee('data-settings-trigger', false)
+            ->assertSee('open-chat-settings', false)
+            ->assertDontSee('href="'.route('settings.custom-instructions').'"', false);
 
         $this->get(route('settings.custom-instructions'))
             ->assertOk()

@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers chat search test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use App\Livewire\ChatSidebar;

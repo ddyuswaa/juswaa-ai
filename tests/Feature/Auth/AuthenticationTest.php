@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers authentication test behavior with automated tests.
+ */
+
 namespace Tests\Feature\Auth;
 
 use App\Models\User;

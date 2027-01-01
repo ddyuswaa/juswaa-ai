@@ -84,6 +84,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<Project, $this>
+     */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'owner_id');
+    }
+
+    /**
      * @return HasMany<Memory, $this>
      */
     public function memories(): HasMany

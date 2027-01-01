@@ -1,5 +1,10 @@
 <?php
 
+
+/**
+ * Covers profile test behavior with automated tests.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\User;
